@@ -1,0 +1,55 @@
+package com.example.cfrivals.Api
+
+import com.example.cfrivals.Models.Submission
+import java.io.IOException
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+class SubmissionHistoryException(message: String) : IOException(message)
+
+class CodeforcesClient(
+    private val api: CodeforcesApi,
+    private val minIntervalMillis: Long = 2_000,
+    private val pageSize: Int = 1_000
+) {
+    private val requestLock = Mutex()
+    private var lastStart: TimeMark? = null
+
+    init {
+        require(minIntervalMillis >= 0 && pageSize > 0)
+    }
+
+    private suspend fun <T> paced(request: suspend () -> T): T = requestLock.withLock {
+        lastStart?.let { delay(minIntervalMillis - it.elapsedNow().inWholeMilliseconds) }
+        lastStart = TimeSource.Monotonic.markNow()
+        request()
+    }
+
+    suspend fun getUsers(handles: String) = paced { api.getUsers(handles) }
+
+    suspend fun getSubmissionHistory(handle: String): List<Submission> {
+        val submissions = linkedMapOf<Long, Submission>()
+        var from = 1
+        while (true) {
+            val response = paced { api.getStatus(handle, from, pageSize) }
+            val body = response.body()
+            val page = body?.result
+            if (!response.isSuccessful || body?.status != "OK" || page == null) {
+                throw SubmissionHistoryException(body?.comment ?: "Could not load submission history for $handle.")
+            }
+
+            val previousSize = submissions.size
+            for (submission in page) {
+                submissions.putIfAbsent(submission.id, submission)
+            }
+            if (page.size < pageSize) return submissions.values.toList()
+            if (submissions.size == previousSize) {
+                throw SubmissionHistoryException("Submission history shifted while loading. Please retry.")
+            }
+            from += page.size
+        }
+    }
+}

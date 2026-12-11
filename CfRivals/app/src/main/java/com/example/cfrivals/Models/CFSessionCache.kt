@@ -8,8 +8,8 @@ object CFSessionCache {
     var mySubmissions: List<Submission>? = null
     var rivalSubmissions: List<Submission>? = null
 
-    var cachedMyHandle: String? = null
-    var cachedRivalHandle: String? = null
+    private var cachedMyHandle: String? = null
+    private var cachedRivalHandle: String? = null
 
     fun isValidFor(
         myHandle: String,
@@ -21,6 +21,23 @@ object CFSessionCache {
                 rivalUser != null &&
                 mySubmissions != null &&
                 rivalSubmissions != null
+    }
+
+    fun saveSubmissions(
+        myHandle: String,
+        rivalHandle: String,
+        myHistory: List<Submission>,
+        rivalHistory: List<Submission>
+    ) {
+        if (!cachedMyHandle.equals(myHandle, ignoreCase = true) ||
+            !cachedRivalHandle.equals(rivalHandle, ignoreCase = true)
+        ) {
+            clear()
+        }
+        cachedMyHandle = myHandle
+        cachedRivalHandle = rivalHandle
+        mySubmissions = myHistory
+        rivalSubmissions = rivalHistory
     }
 
     fun clear() {

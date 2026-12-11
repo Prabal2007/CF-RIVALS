@@ -15,6 +15,7 @@ import coil3.request.crossfade
 import coil3.request.error
 import coil3.request.placeholder
 import com.example.cfrivals.Api.RetrofitClient
+import com.example.cfrivals.Api.SubmissionHistoryException
 import com.example.cfrivals.Models.CFSessionCache
 import com.example.cfrivals.Models.ComparisonWinner
 import com.example.cfrivals.Models.RivalComparisonCalculator
@@ -113,7 +114,7 @@ class HomeFragment : Fragment() {
                 val response2 =
                     RetrofitClient.instance.getUsers(rivalHandle)
 
-                val b = _binding ?: return@launch
+                if (_binding == null) return@launch
 
                 if (!response1.isSuccessful || !response2.isSuccessful) {
                     showError("Unable to connect to Codeforces")
@@ -165,74 +166,12 @@ class HomeFragment : Fragment() {
                     return@launch
                 }
 
-                // -------------------------------------------------
-                // Cache user information
-                // -------------------------------------------------
+                val mySubmissions = RetrofitClient.instance.getSubmissionHistory(myHandle)
+                val rivalSubmissions = RetrofitClient.instance.getSubmissionHistory(rivalHandle)
 
+                CFSessionCache.saveSubmissions(myHandle, rivalHandle, mySubmissions, rivalSubmissions)
                 CFSessionCache.myUser = me
                 CFSessionCache.rivalUser = rival
-                CFSessionCache.cachedMyHandle = myHandle
-                CFSessionCache.cachedRivalHandle = rivalHandle
-
-                // -------------------------------------------------
-                // Fetch submissions
-                // -------------------------------------------------
-
-                val status1 =
-                    RetrofitClient.instance.getStatus(
-                        myHandle,
-                        count = 10000
-                    )
-
-                val status2 =
-                    RetrofitClient.instance.getStatus(
-                        rivalHandle,
-                        count = 10000
-                    )
-
-                val currentBinding = _binding ?: return@launch
-
-                if (!status1.isSuccessful || !status2.isSuccessful) {
-                    showError("Unable to fetch submission data")
-                    return@launch
-                }
-
-                val statusBody1 = status1.body()
-                val statusBody2 = status2.body()
-
-                if (statusBody1 == null || statusBody2 == null) {
-                    showError(
-                        "Empty submission response from Codeforces"
-                    )
-                    return@launch
-                }
-
-                if (
-                    statusBody1.status != "OK" ||
-                    statusBody2.status != "OK"
-                ) {
-
-                    showError(
-                        statusBody1.comment
-                            ?: statusBody2.comment
-                            ?: "Codeforces returned an error"
-                    )
-
-                    return@launch
-                }
-
-                // -------------------------------------------------
-                // Cache submissions
-                // -------------------------------------------------
-
-                val mySubmissions =
-                    statusBody1.result ?: emptyList()
-
-                val rivalSubmissions =
-                    statusBody2.result ?: emptyList()
-
-                CFSessionCache.mySubmissions = mySubmissions
-                CFSessionCache.rivalSubmissions = rivalSubmissions
 
                 // -------------------------------------------------
                 // Display comparison
@@ -264,6 +203,8 @@ class HomeFragment : Fragment() {
                 )
 
                 val message = when (e) {
+
+                    is SubmissionHistoryException -> e.message ?: "Could not load submission history."
 
                     is UnknownHostException ->
                         "No internet connection. Check your network."

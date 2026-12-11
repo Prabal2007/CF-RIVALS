@@ -5,6 +5,7 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.cfrivals.Api.RetrofitClient
+import com.example.cfrivals.Api.SubmissionHistoryException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -79,69 +80,9 @@ class BattleLogViewModel : ViewModel() {
                  * was explicitly requested.
                  */
 
-                val myResponse =
-                    RetrofitClient.instance.getStatus(
-                        handle = myHandle,
-                        count = 10000
-                    )
-
-                if (!myResponse.isSuccessful) {
-                    _error.value =
-                        "Unable to fetch your Codeforces data."
-                    return@launch
-                }
-
-                val myBody = myResponse.body()
-
-                if (myBody?.status != "OK") {
-                    _error.value =
-                        myBody?.comment
-                            ?: "Unable to fetch your Codeforces data."
-                    return@launch
-                }
-
-                val rivalResponse =
-                    RetrofitClient.instance.getStatus(
-                        handle = rivalHandle,
-                        count = 10000
-                    )
-
-                if (!rivalResponse.isSuccessful) {
-                    _error.value =
-                        "Unable to fetch rival Codeforces data."
-                    return@launch
-                }
-
-                val rivalBody = rivalResponse.body()
-
-                if (rivalBody?.status != "OK") {
-                    _error.value =
-                        rivalBody?.comment
-                            ?: "Unable to fetch rival Codeforces data."
-                    return@launch
-                }
-
-                val mySubmissions =
-                    myBody.result ?: emptyList()
-
-                val rivalSubmissions =
-                    rivalBody.result ?: emptyList()
-
-                /*
-                 * Save fresh submission data so Home and
-                 * Battle Log can reuse it later.
-                 */
-                CFSessionCache.mySubmissions =
-                    mySubmissions
-
-                CFSessionCache.rivalSubmissions =
-                    rivalSubmissions
-
-                CFSessionCache.cachedMyHandle =
-                    myHandle
-
-                CFSessionCache.cachedRivalHandle =
-                    rivalHandle
+                val mySubmissions = RetrofitClient.instance.getSubmissionHistory(myHandle)
+                val rivalSubmissions = RetrofitClient.instance.getSubmissionHistory(rivalHandle)
+                CFSessionCache.saveSubmissions(myHandle, rivalHandle, mySubmissions, rivalSubmissions)
 
                 val problemsToCatchUp =
                     BattleLogCalculator.problemsToCatchUp(
@@ -159,6 +100,8 @@ class BattleLogViewModel : ViewModel() {
             } catch (exception: Exception) {
 
                 _error.value = when (exception) {
+
+                    is SubmissionHistoryException -> exception.message ?: "Could not load submission history."
 
                     is java.net.UnknownHostException ->
                         "No internet connection. Check your network."

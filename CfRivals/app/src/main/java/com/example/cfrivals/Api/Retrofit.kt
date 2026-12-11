@@ -14,12 +14,13 @@ object RetrofitClient {
         .writeTimeout(30, TimeUnit.SECONDS)
         .build()
 
-    val instance: CodeforcesApi by lazy {
-        Retrofit.Builder()
+    val instance: CodeforcesClient by lazy {
+        val api = Retrofit.Builder()
             .baseUrl(BASE_URL)
             .client(okHttpClient)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(CodeforcesApi::class.java)
+        CodeforcesClient(api)
     }
 }
