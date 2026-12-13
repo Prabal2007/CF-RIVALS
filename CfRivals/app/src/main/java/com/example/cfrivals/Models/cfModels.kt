@@ -17,10 +17,17 @@ data class Submission(
     val id: Long,
     val verdict: String,
     val problem: Problem,
-    val author: SubmissionParty? = null
+    val author: SubmissionParty? = null,
+    val creationTimeSeconds: Long = 0
 )
 
 data class SubmissionParty(val participantType: String?, val members: List<PartyMember>?, val teamId: Long?)
+private val individualModes = setOf("CONTESTANT", "PRACTICE", "VIRTUAL", "OUT_OF_COMPETITION")
+
+internal fun SubmissionParty?.isIndividualAttemptBy(handle: String): Boolean =
+    this != null && teamId == null && participantType in individualModes &&
+        members?.singleOrNull()?.handle.equals(handle, ignoreCase = true)
+
 data class PartyMember(val handle: String?)
 data class Contest(val id: Int, val phase: String?)
 

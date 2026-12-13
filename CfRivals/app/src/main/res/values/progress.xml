@@ -1,0 +1,32 @@
+<resources>
+    <string name="progress_tab">Progress</string>
+    <string name="weekly_progress">Weekly progress</string>
+    <string name="progress_live_scope">%1$s · First individual solves in finished regular contests.</string>
+    <string name="progress_demo_scope">Offline demo · Illustrative individual solves and ratings.</string>
+    <string name="progress_week_hint">Weeks start Monday (UTC). Tap a week to see its problems.</string>
+    <string name="progress_older">Earlier weeks</string>
+    <string name="progress_newer">Later weeks</string>
+    <string name="progress_last_active">Show last active week</string>
+    <string name="progress_no_history">No qualifying individual solves in this public history yet.</string>
+    <string name="progress_loading">Loading complete Codeforces history…</string>
+    <string name="progress_error">Could not verify weekly progress. Please retry.</string>
+    <string name="progress_stale">Refresh failed. Showing the last verified graph.</string>
+    <string name="progress_retry">Retry</string>
+    <string name="progress_refresh">Refresh progress</string>
+    <string name="progress_back">Back to weeks</string>
+    <string name="progress_range">%1$s – %2$s</string>
+    <string name="progress_accessible_week">Week of %1$s UTC. %2$s. Show problems.</string>
+    <string name="progress_week_empty">No first solves recorded this week.</string>
+    <string name="progress_week_summary">%1$s · Grouped by problem rating</string>
+    <string name="progress_rating">Rating %1$d</string>
+    <string name="progress_unrated">Unrated</string>
+    <plurals name="progress_solve_count">
+        <item quantity="one">%d problem</item>
+        <item quantity="other">%d problems</item>
+    </plurals>
+    <string name="progress_group">%1$s · %2$s</string>
+    <array name="progress_band_colors">
+        <item>#758292</item><item>#32865A</item><item>#008397</item><item>#3672C7</item>
+        <item>#8954AF</item><item>#C67813</item><item>#C13E48</item><item>#A29A91</item>
+    </array>
+</resources>

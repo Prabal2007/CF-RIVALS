@@ -8,6 +8,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
 import com.example.cfrivals.Fragments.BattleLogFragment
+import com.example.cfrivals.Fragments.WeeklyProgressFragment
 import com.example.cfrivals.Fragments.HomeFragment
 import com.example.cfrivals.Fragments.SettingsFragment
 import com.example.cfrivals.Models.PracticeProfile
@@ -31,6 +32,7 @@ class MainActivity : AppCompatActivity() {
         }
         binding.bottomNavigation.setOnItemSelectedListener { item ->
             val screen: Fragment = when (item.itemId) {
+                R.id.nav_progress -> WeeklyProgressFragment()
                 R.id.nav_home -> HomeFragment()
                 R.id.nav_battle_log -> BattleLogFragment()
                 else -> SettingsFragment()
@@ -48,6 +50,7 @@ class MainActivity : AppCompatActivity() {
         val profile = PracticeProfile.read(getSharedPreferences("CF_PREFS", Context.MODE_PRIVATE))
         binding.bottomNavigation.menu.findItem(R.id.nav_home).isVisible = profile.isPair
         binding.bottomNavigation.menu.findItem(R.id.nav_battle_log).isVisible = profile.isReady
+        binding.bottomNavigation.menu.findItem(R.id.nav_progress).isVisible = profile.isReady
         return profile
     }
 

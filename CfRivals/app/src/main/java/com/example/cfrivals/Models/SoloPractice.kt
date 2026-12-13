@@ -11,18 +11,12 @@ object SoloPractice {
         val accepted = SolvedProblemCalculator.uniqueSolvedProblems(submissions)
         return submissions.asSequence()
             .filter { it.verdict in retryVerdicts && it.problem.contestId in finishedContests }
-            .filter { submission ->
-                val party = submission.author
-                party != null && party.teamId == null && party.participantType in individualModes &&
-                    party.members?.singleOrNull()?.handle.equals(handle, ignoreCase = true)
-            }
+            .filter { it.author.isIndividualAttemptBy(handle) }
             .map { it.problem }
             .filter { "${it.contestId}:${it.index}" !in accepted }
             .distinctBy { it.contestId to it.index }
             .toList()
     }
-
-    private val individualModes = setOf("CONTESTANT", "PRACTICE", "VIRTUAL", "OUT_OF_COMPETITION")
 
     fun sample(): List<Problem> {
         val party = SubmissionParty("PRACTICE", listOf(PartyMember("sample")), null)
