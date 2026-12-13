@@ -7,115 +7,64 @@ import androidx.lifecycle.viewModelScope
 import com.example.cfrivals.Api.RetrofitClient
 import com.example.cfrivals.Api.SubmissionHistoryException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+sealed interface PracticeState {
+    data object Loading : PracticeState
+    data class Ready(val problems: List<Problem>) : PracticeState
+    data class Failed(val message: String) : PracticeState
+}
 
 class BattleLogViewModel : ViewModel() {
+    private val result = MutableLiveData<PracticeState>(PracticeState.Loading)
+    val state: LiveData<PracticeState> = result
+    private var loadedProfile: PracticeProfile? = null
+    private var request: Job? = null
 
-    private val _problemsToCatchUp =
-        MutableLiveData<List<Problem>>(emptyList())
-
-    val problemsToCatchUp: LiveData<List<Problem>> =
-        _problemsToCatchUp
-
-    private val _isLoading =
-        MutableLiveData(false)
-
-    val isLoading: LiveData<Boolean> =
-        _isLoading
-
-    private val _error =
-        MutableLiveData<String?>(null)
-
-    val error: LiveData<String?> =
-        _error
-
-    fun fetchBattleData(
-        myHandle: String,
-        rivalHandle: String,
-        forceRefresh: Boolean = false
-    ) {
-        if (_isLoading.value == true) return
-
-        viewModelScope.launch {
-
-            _isLoading.value = true
-            _error.value = null
-
+    fun load(profile: PracticeProfile, refresh: Boolean = false) {
+        if (loadedProfile == profile && !refresh && (result.value is PracticeState.Ready || request?.isActive == true)) return
+        request?.cancel()
+        loadedProfile = profile
+        if (profile.demo) {
+            result.value = PracticeState.Ready(SoloPractice.sample())
+            return
+        }
+        val mine = profile.handle ?: return
+        result.value = PracticeState.Loading
+        request = viewModelScope.launch {
             try {
-
-                /*
-                 * Use cached submissions when available.
-                 *
-                 * This prevents Battle Log from making the same
-                 * Codeforces API calls that Home already made.
-                 */
-                if (
-                    !forceRefresh &&
-                    CFSessionCache.isValidFor(
-                        myHandle,
-                        rivalHandle
-                    )
-                ) {
-
-                    val mySubmissions =
-                        CFSessionCache.mySubmissions!!
-
-                    val rivalSubmissions =
-                        CFSessionCache.rivalSubmissions!!
-
-                    val problemsToCatchUp =
-                        BattleLogCalculator.problemsToCatchUp(
-                            mySubmissions = mySubmissions,
-                            rivalSubmissions = rivalSubmissions
-                        )
-
-                    _problemsToCatchUp.value =
-                        problemsToCatchUp
-
-                    return@launch
+                val client = RetrofitClient.instance
+                val rival = profile.rival
+                val problems = if (rival == null) {
+                    val history = client.getSubmissionHistory(mine)
+                    val finished = if (history.isEmpty()) emptySet() else client.getFinishedContestIds()
+                    withContext(Dispatchers.Default) { SoloPractice.unfinished(mine, history, finished) }
+                } else {
+                    val histories = if (!refresh && CFSessionCache.isValidFor(mine, rival)) {
+                        requireNotNull(CFSessionCache.mySubmissions) to requireNotNull(CFSessionCache.rivalSubmissions)
+                    } else {
+                        val mineHistory = client.getSubmissionHistory(mine)
+                        val rivalHistory = client.getSubmissionHistory(rival)
+                        CFSessionCache.saveSubmissions(mine, rival, mineHistory, rivalHistory)
+                        mineHistory to rivalHistory
+                    }
+                    withContext(Dispatchers.Default) {
+                        BattleLogCalculator.problemsToCatchUp(histories.first, histories.second)
+                    }
                 }
-
-                /*
-                 * Cache is unavailable or a fresh request
-                 * was explicitly requested.
-                 */
-
-                val mySubmissions = RetrofitClient.instance.getSubmissionHistory(myHandle)
-                val rivalSubmissions = RetrofitClient.instance.getSubmissionHistory(rivalHandle)
-                CFSessionCache.saveSubmissions(myHandle, rivalHandle, mySubmissions, rivalSubmissions)
-
-                val problemsToCatchUp =
-                    BattleLogCalculator.problemsToCatchUp(
-                        mySubmissions = mySubmissions,
-                        rivalSubmissions = rivalSubmissions
-                    )
-
-                _problemsToCatchUp.value =
-                    problemsToCatchUp
-
-            } catch (exception: CancellationException) {
-
-                throw exception
-
-            } catch (exception: Exception) {
-
-                _error.value = when (exception) {
-
-                    is SubmissionHistoryException -> exception.message ?: "Could not load submission history."
-
-                    is java.net.UnknownHostException ->
-                        "No internet connection. Check your network."
-
-                    is java.net.SocketTimeoutException ->
-                        "Connection timed out. Please try again."
-
-                    else ->
-                        "Network Error: Check internet connection."
+                result.value = PracticeState.Ready(problems)
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (failure: Exception) {
+                val message = when (failure) {
+                    is SubmissionHistoryException -> failure.message ?: "Could not load practice."
+                    is java.net.SocketTimeoutException -> "Codeforces timed out. Try again."
+                    else -> "Could not load practice from Codeforces. Check your connection and retry."
                 }
-
-            } finally {
-
-                _isLoading.value = false
+                result.value = PracticeState.Failed(message)
             }
         }
     }

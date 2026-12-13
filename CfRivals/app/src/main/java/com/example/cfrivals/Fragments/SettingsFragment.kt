@@ -5,264 +5,101 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Toast
 import androidx.core.content.edit
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.example.cfrivals.Api.RetrofitClient
+import com.example.cfrivals.MainActivity
 import com.example.cfrivals.Models.CFSessionCache
+import com.example.cfrivals.Models.PracticeProfile
+import com.example.cfrivals.R
 import com.example.cfrivals.databinding.FragmentSettingsBinding
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 class SettingsFragment : Fragment() {
-
     private var _binding: FragmentSettingsBinding? = null
-    private val binding get() = _binding!!
+    private val prefs get() = requireContext().getSharedPreferences("CF_PREFS", Context.MODE_PRIVATE)
 
-    override fun onCreateView(
-        inflater: LayoutInflater,
-        container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View {
-        _binding =
-            FragmentSettingsBinding.inflate(
-                inflater,
-                container,
-                false
-            )
-
-        loadSavedHandles()
-
-        binding.btnSave.setOnClickListener {
-            saveHandles()
-        }
-
-        binding.btnClear.setOnClickListener {
-            clearHandles()
-        }
-
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View {
+        val binding = FragmentSettingsBinding.inflate(inflater, container, false)
+        _binding = binding
         return binding.root
     }
 
-    private fun loadSavedHandles() {
-
-        val prefs =
-            requireActivity().getSharedPreferences(
-                "CF_PREFS",
-                Context.MODE_PRIVATE
-            )
-
-        binding.editUserHandle.setText(
-            prefs.getString("my_handle", "")
-        )
-
-        binding.editRivalHandle.setText(
-            prefs.getString("rival_handle", "")
-        )
-    }
-
-    private fun saveHandles() {
-
-        val myHandle =
-            binding.editUserHandle
-                .text
-                .toString()
-                .trim()
-
-        val rivalHandle =
-            binding.editRivalHandle
-                .text
-                .toString()
-                .trim()
-
-        var hasError = false
-
-        if (myHandle.isEmpty()) {
-
-            binding.editUserHandle.error =
-                "Handle cannot be empty"
-
-            hasError = true
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        val binding = requireNotNull(_binding)
+        val profile = PracticeProfile.read(prefs)
+        binding.editUserHandle.setText(profile.handle)
+        binding.editRivalHandle.setText(profile.rival)
+        binding.btnClear.visibility = if (profile.isReady) View.VISIBLE else View.GONE
+        binding.btnClear.setOnClickListener {
+            prefs.edit { remove("my_handle"); remove("rival_handle"); remove("practice_demo") }
+            profileChanged()
         }
-
-        if (rivalHandle.isEmpty()) {
-
-            binding.editRivalHandle.error =
-                "Handle cannot be empty"
-
-            hasError = true
+        binding.btnDemo.setOnClickListener {
+            // The sample can be explored without replacing previously saved handles.
+            prefs.edit { putBoolean("practice_demo", true) }
+            profileChanged()
         }
+        binding.btnSave.setOnClickListener {
+            val mine = binding.editUserHandle.text.toString().trim()
+            val rival = binding.editRivalHandle.text.toString().trim()
+            binding.userHandle.error = null
+            binding.rivalHandle.error = null
+            if (mine.isEmpty() || ';' in mine) {
+                binding.userHandle.error = getString(R.string.enter_one_handle)
+                return@setOnClickListener
+            }
+            if (rival.isNotEmpty() && (';' in rival || mine.equals(rival, ignoreCase = true))) {
+                binding.rivalHandle.error = getString(R.string.enter_distinct_rival)
+                return@setOnClickListener
+            }
 
-        if (hasError) return
-
-        if (
-            myHandle.equals(
-                rivalHandle,
-                ignoreCase = true
-            )
-        ) {
-
-            binding.editUserHandle.error =
-                "Rival handle must be different from your handle"
-
-            return
-        }
-
-        binding.btnSave.isEnabled = false
-
-        Toast.makeText(
-            requireContext(),
-            "Validating Codeforces handles...",
-            Toast.LENGTH_SHORT
-        ).show()
-
-        viewLifecycleOwner.lifecycleScope.launch {
-
-            try {
-
-                val myResponse =
-                    RetrofitClient.instance
-                        .getUsers(myHandle)
-
-                if (!myResponse.isSuccessful) {
-
-                    binding.editUserHandle.error =
-                        "Unable to validate handle"
-
-                    return@launch
+            viewLifecycleOwner.lifecycleScope.launch {
+                setValidating(binding, true)
+                try {
+                    val handles = listOf(mine, rival).filter { it.isNotEmpty() }
+                    val response = RetrofitClient.instance.getUsers(handles.joinToString(";"))
+                    val users = response.body()?.result.orEmpty()
+                    val canonical = handles.map { input -> users.find { it.handle.equals(input, true) }?.handle }
+                    if (!response.isSuccessful || response.body()?.status != "OK" || canonical.any { it == null }) {
+                        binding.userHandle.error = getString(R.string.handle_check_failed)
+                        return@launch
+                    }
+                    prefs.edit {
+                        putString("my_handle", canonical.first())
+                        putString("rival_handle", canonical.getOrNull(1))
+                        remove("practice_demo")
+                    }
+                    profileChanged()
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: java.io.IOException) {
+                    binding.userHandle.error = getString(R.string.handle_connection_error)
+                } finally {
+                    _binding?.let { setValidating(it, false) }
                 }
-
-                val myBody =
-                    myResponse.body()
-
-                if (myBody == null) {
-
-                    binding.editUserHandle.error =
-                        "Empty response from Codeforces"
-
-                    return@launch
-                }
-
-                if (myBody.status != "OK") {
-
-                    binding.editUserHandle.error =
-                        "Codeforces handle not found"
-
-                    return@launch
-                }
-
-                val rivalResponse =
-                    RetrofitClient.instance
-                        .getUsers(rivalHandle)
-
-                if (!rivalResponse.isSuccessful) {
-
-                    binding.editRivalHandle.error =
-                        "Unable to validate handle"
-
-                    return@launch
-                }
-
-                val rivalBody =
-                    rivalResponse.body()
-
-                if (rivalBody == null) {
-
-                    binding.editRivalHandle.error =
-                        "Empty response from Codeforces"
-
-                    return@launch
-                }
-
-                if (rivalBody.status != "OK") {
-
-                    binding.editRivalHandle.error =
-                        "Codeforces handle not found"
-
-                    return@launch
-                }
-
-                val prefs =
-                    requireActivity()
-                        .getSharedPreferences(
-                            "CF_PREFS",
-                            Context.MODE_PRIVATE
-                        )
-
-                prefs.edit {
-                    putString(
-                        "my_handle",
-                        myHandle
-                    )
-
-                    putString(
-                        "rival_handle",
-                        rivalHandle
-                    )
-                }
-
-                /*
-                 * The handles changed successfully.
-                 * Any cached data belongs to the previous
-                 * handle pair, so it must be discarded.
-                 */
-                CFSessionCache.clear()
-
-                Toast.makeText(
-                    requireContext(),
-                    "Handles Updated! Go to Home to see changes.",
-                    Toast.LENGTH_SHORT
-                ).show()
-
-            } catch (exception: Exception) {
-
-                Toast.makeText(
-                    requireContext(),
-                    "Unable to validate handles. Check your internet connection.",
-                    Toast.LENGTH_SHORT
-                ).show()
-
-            } finally {
-
-                _binding?.btnSave?.isEnabled = true
             }
         }
     }
 
-    private fun clearHandles() {
+    private fun setValidating(binding: FragmentSettingsBinding, busy: Boolean) {
+        binding.btnSave.isEnabled = !busy
+        binding.btnSave.setText(if (busy) R.string.checking_handles else R.string.start_practice)
+        binding.btnDemo.isEnabled = !busy
+        binding.btnClear.isEnabled = !busy
+        binding.editUserHandle.isEnabled = !busy
+        binding.editRivalHandle.isEnabled = !busy
+    }
 
-        binding.editUserHandle.text?.clear()
-        binding.editRivalHandle.text?.clear()
-
-        binding.editUserHandle.error = null
-        binding.editRivalHandle.error = null
-
-        val prefs =
-            requireActivity()
-                .getSharedPreferences(
-                    "CF_PREFS",
-                    Context.MODE_PRIVATE
-                )
-
-        prefs.edit {
-            clear()
-        }
-
-        /*
-         * Handles are gone, so cached Codeforces data
-         * must also be discarded.
-         */
+    private fun profileChanged() {
         CFSessionCache.clear()
-
-        Toast.makeText(
-            requireContext(),
-            "All handles cleared!",
-            Toast.LENGTH_SHORT
-        ).show()
+        (requireActivity() as MainActivity).onPracticeProfileChanged()
     }
 
     override fun onDestroyView() {
-        super.onDestroyView()
         _binding = null
+        super.onDestroyView()
     }
 }

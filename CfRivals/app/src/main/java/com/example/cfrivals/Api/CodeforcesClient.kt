@@ -30,6 +30,16 @@ class CodeforcesClient(
 
     suspend fun getUsers(handles: String) = paced { api.getUsers(handles) }
 
+    suspend fun getFinishedContestIds(): Set<Int> {
+        val response = paced { api.getContests(gym = false) }
+        val body = response.body()
+        val contests = body?.result
+        if (!response.isSuccessful || body?.status != "OK" || contests == null) {
+            throw SubmissionHistoryException("Could not verify finished contests. Please retry.")
+        }
+        return contests.filter { it.phase == "FINISHED" }.mapTo(mutableSetOf()) { it.id }
+    }
+
     suspend fun getSubmissionHistory(handle: String): List<Submission> {
         val submissions = linkedMapOf<Long, Submission>()
         var from = 1

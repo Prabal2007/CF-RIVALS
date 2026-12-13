@@ -1,5 +1,6 @@
 package com.example.cfrivals.Api
 
+import com.example.cfrivals.Models.Contest
 import com.example.cfrivals.Models.CFResponse
 import com.example.cfrivals.Models.Submission
 import com.example.cfrivals.Models.User
@@ -11,6 +12,9 @@ interface CodeforcesApi {
     // Fetches info for multiple users at once (separated by ;)
     @GET("user.info")
     suspend fun getUsers(@Query("handles") handles: String): Response<CFResponse<User>>
+
+    @GET("contest.list")
+    suspend fun getContests(@Query("gym") gym: Boolean): Response<CFResponse<Contest>>
 
     // Fetches latest submissions for a specific handle
     @GET("user.status")

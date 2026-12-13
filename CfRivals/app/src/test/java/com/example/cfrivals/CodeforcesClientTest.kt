@@ -4,6 +4,7 @@ import com.example.cfrivals.Api.CodeforcesApi
 import com.example.cfrivals.Api.CodeforcesClient
 import com.example.cfrivals.Api.SubmissionHistoryException
 import com.example.cfrivals.Models.BattleLogCalculator
+import com.example.cfrivals.Models.Contest
 import com.example.cfrivals.Models.CFResponse
 import com.example.cfrivals.Models.Problem
 import com.example.cfrivals.Models.Submission
@@ -30,6 +31,9 @@ class CodeforcesClientTest {
     ): CodeforcesClient {
         val api = object : CodeforcesApi {
             override suspend fun getUsers(handles: String): Response<CFResponse<User>> =
+                error("This test only reads submissions")
+
+            override suspend fun getContests(gym: Boolean): Response<CFResponse<Contest>> =
                 error("This test only reads submissions")
 
             override suspend fun getStatus(handle: String, from: Int, count: Int) =

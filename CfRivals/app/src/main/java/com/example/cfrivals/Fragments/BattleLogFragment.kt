@@ -5,176 +5,54 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.cfrivals.Adapter.ProblemAdapter
 import com.example.cfrivals.Models.BattleLogViewModel
+import com.example.cfrivals.Models.PracticeProfile
+import com.example.cfrivals.Models.PracticeState
+import com.example.cfrivals.R
 import com.example.cfrivals.databinding.FragmentBattleLogBinding
 
 class BattleLogFragment : Fragment() {
+    private val model: BattleLogViewModel by viewModels()
 
-    private var _binding: FragmentBattleLogBinding? = null
-    private val binding get() = _binding!!
-
-    private val viewModel: BattleLogViewModel by viewModels()
-
-    override fun onCreateView(
-        inflater: LayoutInflater,
-        container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View {
-        _binding = FragmentBattleLogBinding.inflate(inflater, container, false)
-        return binding.root
-    }
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
+        FragmentBattleLogBinding.inflate(inflater, container, false).root
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
-
-        setupRecyclerView()
-        setupRefresh()
-        observeViewModel()
-
-        /*
-         * Retry is an explicit request for fresh data.
-         */
-        binding.btnRetry.setOnClickListener {
-            fetchBattleData(forceRefresh = true)
+        val binding = FragmentBattleLogBinding.bind(view)
+        val prefs = requireContext().getSharedPreferences("CF_PREFS", Context.MODE_PRIVATE)
+        val profile = PracticeProfile.read(prefs)
+        if (!profile.isPair) {
+            binding.lblCatchUp.setText(R.string.unfinished_title)
+            binding.txtBattleSubtitle.text = if (profile.demo) getString(R.string.sample_subtitle)
+                else getString(R.string.solo_subtitle, profile.handle)
+            binding.txtEmptyState.setText(R.string.solo_no_problems)
         }
-
-        /*
-         * Normal screen opening:
-         * use cached data when available.
-         */
-        fetchBattleData()
-    }
-
-    private fun setupRecyclerView() {
-        binding.rvNotSolved.layoutManager =
-            LinearLayoutManager(requireContext())
-    }
-
-    private fun setupRefresh() {
-
-        binding.swipeRefresh.setOnRefreshListener {
-
-            /*
-             * Pull-to-refresh explicitly bypasses
-             * the session cache.
-             */
-            fetchBattleData(forceRefresh = true)
-        }
-    }
-
-    private fun observeViewModel() {
-
-        viewModel.problemsToCatchUp.observe(viewLifecycleOwner) { problems ->
-
-            val b = _binding ?: return@observe
-
-            b.rvNotSolved.adapter =
-                ProblemAdapter(problems)
-
-            if (
-                problems.isEmpty() &&
-                viewModel.isLoading.value != true
-            ) {
-                b.rvNotSolved.visibility = View.GONE
-                b.txtEmptyState.visibility = View.VISIBLE
-            } else {
-                b.rvNotSolved.visibility = View.VISIBLE
-                b.txtEmptyState.visibility = View.GONE
-            }
-        }
-
-        viewModel.isLoading.observe(viewLifecycleOwner) { isLoading ->
-
-            val b = _binding ?: return@observe
-
-            b.swipeRefresh.isRefreshing = isLoading
-
-            b.progressBar.visibility =
-                if (isLoading) {
-                    View.VISIBLE
-                } else {
-                    View.GONE
-                }
-
-            if (isLoading) {
-                b.txtErrorState.visibility = View.GONE
-                b.btnRetry.visibility = View.GONE
-            }
-        }
-
-        viewModel.error.observe(viewLifecycleOwner) { error ->
-
-            val b = _binding ?: return@observe
-
-            if (error != null) {
-
-                b.rvNotSolved.visibility = View.GONE
-                b.txtEmptyState.visibility = View.GONE
-
-                b.txtErrorState.text = error
-                b.txtErrorState.visibility = View.VISIBLE
-                b.btnRetry.visibility = View.VISIBLE
-
-            } else {
-
-                b.txtErrorState.visibility = View.GONE
-                b.btnRetry.visibility = View.GONE
-            }
-        }
-    }
-
-    private fun fetchBattleData(
-        forceRefresh: Boolean = false
-    ) {
-
-        val preferences = requireActivity()
-            .getSharedPreferences(
-                "CF_PREFS",
-                Context.MODE_PRIVATE
-            )
-
-        val myHandle =
-            preferences.getString(
-                "my_handle",
-                null
-            )
-
-        val rivalHandle =
-            preferences.getString(
-                "rival_handle",
-                null
-            )
-
-        if (myHandle == null || rivalHandle == null) {
-
-            binding.txtEmptyState.text =
-                "Set your handles in Settings to view Battle Log"
-
-            binding.rvNotSolved.visibility =
-                View.GONE
-
-            binding.txtEmptyState.visibility =
-                View.VISIBLE
-
-            binding.btnRetry.visibility =
-                View.GONE
-
+        binding.rvNotSolved.layoutManager = LinearLayoutManager(requireContext())
+        binding.swipeRefresh.isEnabled = profile.isReady && !profile.demo
+        binding.swipeRefresh.setOnRefreshListener { model.load(profile, refresh = true) }
+        binding.btnRetry.setOnClickListener { model.load(profile, refresh = true) }
+        if (!profile.isReady) {
+            binding.txtEmptyState.setText(R.string.enter_one_handle)
+            binding.txtEmptyState.isVisible = true
             return
         }
-
-        viewModel.fetchBattleData(
-            myHandle = myHandle,
-            rivalHandle = rivalHandle,
-            forceRefresh = forceRefresh
-        )
-    }
-
-    override fun onDestroyView() {
-        super.onDestroyView()
-        _binding = null
+        model.state.observe(viewLifecycleOwner) { state ->
+            val problems = (state as? PracticeState.Ready)?.problems
+            val error = (state as? PracticeState.Failed)?.message
+            binding.progressBar.isVisible = state == PracticeState.Loading && !binding.swipeRefresh.isRefreshing
+            if (state != PracticeState.Loading) binding.swipeRefresh.isRefreshing = false
+            binding.txtEmptyState.isVisible = problems?.isEmpty() == true
+            binding.rvNotSolved.isVisible = !problems.isNullOrEmpty()
+            if (problems != null) binding.rvNotSolved.adapter = ProblemAdapter(problems)
+            binding.txtErrorState.text = error
+            binding.txtErrorState.isVisible = error != null
+            binding.btnRetry.isVisible = error != null
+        }
+        model.load(profile)
     }
 }

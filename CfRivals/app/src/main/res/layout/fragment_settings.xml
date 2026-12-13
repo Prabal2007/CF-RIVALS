@@ -17,7 +17,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Settings"
+            android:text="@string/practice_profile"
             android:textColor="?attr/app_text_primary"
             android:textSize="30sp"
             android:textStyle="bold"
@@ -53,7 +53,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="8dp"
-                    android:text="Profile Configuration"
+                    android:text="@string/codeforces_handles"
                     android:textColor="?attr/neon_accent"
                     android:textSize="21sp"
                     android:textStyle="bold" />
@@ -64,13 +64,13 @@
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="16dp"
                     android:lineSpacingExtra="2dp"
-                    android:text="Enter your and your rival's Codeforces handles to start tracking progress."
+                    android:text="@string/profile_instructions"
                     android:textColor="?attr/app_text_secondary"
                     android:textSize="15sp" />
 
                 <!-- Your handle -->
                 <com.google.android.material.textfield.TextInputLayout
-                    android:id="@+id/UserHandle"
+                    android:id="@+id/userHandle"
                     style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -94,11 +94,11 @@
 
                 <!-- Rival handle -->
                 <com.google.android.material.textfield.TextInputLayout
-                    android:id="@+id/RivalHandle"
+                    android:id="@+id/rivalHandle"
                     style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:hint="Rival CF Handle"
+                    android:hint="@string/optional_rival"
                     app:boxStrokeColor="?attr/neon_accent"
                     app:hintTextColor="?attr/neon_accent"
                     app:startIconDrawable="@drawable/ic_avatar"
@@ -124,13 +124,22 @@
             android:id="@+id/btnSave"
             android:layout_width="match_parent"
             android:layout_height="56dp"
-            android:text="SAVE CHANGES"
+            android:text="@string/start_practice"
             android:textColor="@color/white"
             android:textSize="16sp"
             android:textStyle="bold"
             app:backgroundTint="?attr/neon_accent"
             app:cornerRadius="12dp"
             app:rippleColor="#40000000" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnDemo"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:layout_marginTop="10dp"
+            android:text="@string/try_demo" />
 
         <!-- Secondary action -->
         <com.google.android.material.button.MaterialButton

@@ -1,3 +1,18 @@
 <resources>
     <string name="app_name">Cf Rivals</string>
+    <string name="practice_profile">Practice profile</string>
+    <string name="codeforces_handles">Codeforces handles</string>
+    <string name="profile_instructions">Enter your public handle to revisit unfinished problems. Add a rival to compare solves.</string>
+    <string name="optional_rival">Rival handle (optional)</string>
+    <string name="start_practice">Start practice</string>
+    <string name="try_demo">Try offline demo</string>
+    <string name="enter_one_handle">Enter one Codeforces handle.</string>
+    <string name="enter_distinct_rival">Enter a different rival handle or leave this field blank.</string>
+    <string name="handle_check_failed">Codeforces could not verify these handles. Check the spelling and try again.</string>
+    <string name="handle_connection_error">Could not reach Codeforces. Check your connection and try again.</string>
+    <string name="checking_handles">Checking handles…</string>
+    <string name="unfinished_title">Unfinished problems</string>
+    <string name="sample_subtitle">Offline demo · Sample attempts from finished contests. Tap a problem to open it on Codeforces.</string>
+    <string name="solo_subtitle">Individual attempts by %1$s in finished regular contests with no accepted submission. Tap a problem to retry.</string>
+    <string name="solo_no_problems">No unfinished problems found in your eligible attempts. After your next contest, pull to refresh.</string>
 </resources>

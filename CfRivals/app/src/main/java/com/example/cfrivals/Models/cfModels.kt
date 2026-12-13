@@ -16,8 +16,13 @@ data class User(
 data class Submission(
     val id: Long,
     val verdict: String,
-    val problem: Problem
+    val problem: Problem,
+    val author: SubmissionParty? = null
 )
+
+data class SubmissionParty(val participantType: String?, val members: List<PartyMember>?, val teamId: Long?)
+data class PartyMember(val handle: String?)
+data class Contest(val id: Int, val phase: String?)
 
 data class Problem(
     val contestId: Int,
