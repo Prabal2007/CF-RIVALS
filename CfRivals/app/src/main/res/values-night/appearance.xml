@@ -1,0 +1,11 @@
+<resources>
+    <color name="accent_container">#203756</color>
+    <color name="on_accent_container">#DAE8FF</color>
+    <color name="appearance_error">#FFB4AB</color>
+    <color name="you_green">#6CD5A4</color>
+    <color name="rival_red">#FFA1B1</color>
+    <array name="progress_band_colors">
+        <item>#A9B9C9</item><item>#6BC79A</item><item>#63CAD5</item><item>#83B2FF</item>
+        <item>#C09BE9</item><item>#F1B861</item><item>#FF939E</item><item>#BEB6AE</item>
+    </array>
+</resources>

@@ -5,10 +5,12 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.RadioButton
 import androidx.core.content.edit
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.example.cfrivals.Api.RetrofitClient
+import com.example.cfrivals.Appearance
 import com.example.cfrivals.MainActivity
 import com.example.cfrivals.Models.CFSessionCache
 import com.example.cfrivals.Models.PracticeProfile
@@ -29,6 +31,12 @@ class SettingsFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val binding = requireNotNull(_binding)
+        binding.themeOptions.check(Appearance.current(requireContext()).buttonId)
+        for (choice in Appearance.entries) {
+            binding.themeOptions.findViewById<RadioButton>(choice.buttonId).setOnClickListener {
+                choice.select(requireContext())
+            }
+        }
         val profile = PracticeProfile.read(prefs)
         binding.editUserHandle.setText(profile.handle)
         binding.editRivalHandle.setText(profile.rival)
@@ -91,6 +99,7 @@ class SettingsFragment : Fragment() {
         binding.btnClear.isEnabled = !busy
         binding.editUserHandle.isEnabled = !busy
         binding.editRivalHandle.isEnabled = !busy
+        for (i in 0 until binding.themeOptions.childCount) binding.themeOptions.getChildAt(i).isEnabled = !busy
     }
 
     private fun profileChanged() {

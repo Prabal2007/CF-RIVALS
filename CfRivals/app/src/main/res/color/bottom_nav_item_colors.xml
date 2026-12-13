@@ -5,7 +5,7 @@
     <!-- Selected -->
     <item
         android:state_checked="true"
-        android:color="?attr/neon_accent" />
+        android:color="?attr/colorOnSecondaryContainer" />
 
     <!-- Unselected -->
     <item

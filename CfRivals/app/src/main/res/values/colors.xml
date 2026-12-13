@@ -10,10 +10,10 @@
     <color name="primary_blue_light">#2563EB</color>
 
     <!-- Semantic colors -->
-    <color name="you_green">#39D98A</color>
+    <color name="you_green">#13674C</color>
     <color name="you_green_light">#16A36A</color>
 
-    <color name="rival_red">#FF5C6C</color>
+    <color name="rival_red">#A9344B</color>
     <color name="rival_red_light">#DC4655</color>
 
     <!-- Dark theme -->

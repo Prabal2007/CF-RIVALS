@@ -16,6 +16,12 @@
         <!-- Material 3 -->
         <item name="colorPrimary">@color/primary_blue_light</item>
         <item name="colorOnPrimary">@color/white</item>
+        <item name="colorPrimaryContainer">@color/accent_container</item>
+        <item name="colorOnPrimaryContainer">@color/on_accent_container</item>
+        <item name="colorSecondaryContainer">@color/accent_container</item>
+        <item name="colorOnSecondaryContainer">@color/on_accent_container</item>
+        <item name="colorOnSurfaceVariant">@color/text_secondary_light</item>
+        <item name="colorError">@color/appearance_error</item>
 
         <item name="colorSurface">@color/background_light</item>
         <item name="colorOnSurface">@color/text_primary_light</item>

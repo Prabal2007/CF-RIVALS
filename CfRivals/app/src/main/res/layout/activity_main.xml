@@ -15,7 +15,7 @@
         android:id="@+id/appBarLayout"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="?attr/neon_accent"
+        android:background="?attr/colorPrimaryContainer"
         android:elevation="0dp"
         android:fitsSystemWindows="true"
         app:layout_constraintTop_toTopOf="parent">
@@ -24,13 +24,13 @@
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
             android:layout_height="64dp"
-            android:background="?attr/neon_accent"
+            android:background="?attr/colorPrimaryContainer"
             android:elevation="0dp"
             android:paddingStart="8dp"
             android:paddingEnd="8dp"
             app:title="CF RIVALS"
             app:titleCentered="true"
-            app:titleTextColor="@color/white" />
+            app:titleTextColor="?attr/colorOnPrimaryContainer" />
 
     </com.google.android.material.appbar.AppBarLayout>
 

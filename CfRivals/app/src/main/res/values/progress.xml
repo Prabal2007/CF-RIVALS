@@ -27,6 +27,6 @@
     <string name="progress_group">%1$s · %2$s</string>
     <array name="progress_band_colors">
         <item>#758292</item><item>#32865A</item><item>#008397</item><item>#3672C7</item>
-        <item>#8954AF</item><item>#C67813</item><item>#C13E48</item><item>#A29A91</item>
+        <item>#8954AF</item><item>#C67813</item><item>#C13E48</item><item>#80786F</item>
     </array>
 </resources>

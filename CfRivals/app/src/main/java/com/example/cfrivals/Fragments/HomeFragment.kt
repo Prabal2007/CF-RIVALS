@@ -1,7 +1,7 @@
 package com.example.cfrivals.Fragments
 
 import android.content.Context
-import android.graphics.Color
+import com.google.android.material.color.MaterialColors
 import android.os.Bundle
 import android.util.Log
 import android.view.LayoutInflater
@@ -365,13 +365,13 @@ class HomeFragment : Fragment() {
             when (comparison.ratingWinner) {
 
                 ComparisonWinner.YOU ->
-                    Color.GREEN
+                    resources.getColor(R.color.you_green, requireContext().theme)
 
                 ComparisonWinner.RIVAL ->
-                    Color.RED
+                    resources.getColor(R.color.rival_red, requireContext().theme)
 
                 ComparisonWinner.EQUAL ->
-                    Color.BLUE
+                    MaterialColors.getColor(b.txtRatingGap, R.attr.neon_accent)
             }
 
         b.txtRatingGap.setTextColor(ratingColor)
@@ -452,7 +452,7 @@ class HomeFragment : Fragment() {
         val b = _binding ?: return
 
         b.txtRatingGap.text = message
-        b.txtRatingGap.setTextColor(Color.RED)
+        b.txtRatingGap.setTextColor(MaterialColors.getColor(b.txtRatingGap, androidx.appcompat.R.attr.colorError))
 
         b.txtSolvedGap.text = "--"
 
@@ -479,7 +479,7 @@ class HomeFragment : Fragment() {
         val b = _binding ?: return
 
         b.txtRatingGap.text = message
-        b.txtRatingGap.setTextColor(Color.GRAY)
+        b.txtRatingGap.setTextColor(MaterialColors.getColor(b.txtRatingGap, R.attr.app_text_secondary))
 
         b.txtSolvedGap.text = "--"
 

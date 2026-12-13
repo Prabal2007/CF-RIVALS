@@ -29,6 +29,7 @@ import com.example.cfrivals.Models.WeeklyProgress.Companion.PAGE_WEEKS
 import com.example.cfrivals.Models.WeeklyProgress.Companion.WEEK
 import com.example.cfrivals.Models.WeeklyProgressViewModel
 import com.example.cfrivals.R
+import com.google.android.material.color.MaterialColors
 import com.example.cfrivals.databinding.FragmentProgressBinding
 import java.text.DateFormat
 import java.text.SimpleDateFormat
@@ -183,6 +184,7 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
         }
         fun label(value: String) = TextView(ctx).apply {
             text = value
+            setTextColor(MaterialColors.getColor(this, R.attr.app_text_secondary))
             gravity = Gravity.CENTER
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }

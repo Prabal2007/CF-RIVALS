@@ -76,7 +76,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="14dp"
                     android:hint="Your CF Handle"
-                    app:boxStrokeColor="?attr/neon_accent"
+                    app:boxStrokeColor="@color/handle_outline"
                     app:hintTextColor="?attr/neon_accent"
                     app:startIconDrawable="@drawable/ic_avatar"
                     app:startIconTint="?attr/neon_accent">
@@ -99,7 +99,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:hint="@string/optional_rival"
-                    app:boxStrokeColor="?attr/neon_accent"
+                    app:boxStrokeColor="@color/handle_outline"
                     app:hintTextColor="?attr/neon_accent"
                     app:startIconDrawable="@drawable/ic_avatar"
                     app:startIconTint="?attr/neon_accent">
@@ -123,9 +123,10 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnSave"
             android:layout_width="match_parent"
-            android:layout_height="56dp"
+            android:layout_height="wrap_content"
+            android:minHeight="56dp"
             android:text="@string/start_practice"
-            android:textColor="@color/white"
+            android:textColor="?attr/colorOnPrimary"
             android:textSize="16sp"
             android:textStyle="bold"
             app:backgroundTint="?attr/neon_accent"
@@ -146,7 +147,8 @@
             android:id="@+id/btnClear"
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="match_parent"
-            android:layout_height="56dp"
+            android:layout_height="wrap_content"
+            android:minHeight="56dp"
             android:layout_marginTop="10dp"
             android:text="RESET FIELDS"
             android:textColor="?attr/app_text_primary"
@@ -156,6 +158,55 @@
             app:rippleColor="#40000000"
             app:strokeColor="?attr/app_border"
             app:strokeWidth="1dp" />
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            app:cardBackgroundColor="?attr/app_card"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="0dp"
+            app:strokeColor="?attr/app_border"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:id="@+id/appearanceHeading"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:labelFor="@+id/themeOptions"
+                    android:text="@string/appearance_heading"
+                    android:textColor="?attr/app_text_primary"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+
+                <RadioGroup
+                    android:id="@id/themeOptions"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:orientation="vertical">
+
+                    <com.google.android.material.radiobutton.MaterialRadioButton
+                        android:id="@+id/themeSystem"
+                        style="@style/AppearanceChoice"
+                        android:text="@string/theme_system" />
+                    <com.google.android.material.radiobutton.MaterialRadioButton
+                        android:id="@+id/themeLight"
+                        style="@style/AppearanceChoice"
+                        android:text="@string/theme_light" />
+                    <com.google.android.material.radiobutton.MaterialRadioButton
+                        android:id="@+id/themeDark"
+                        style="@style/AppearanceChoice"
+                        android:text="@string/theme_dark" />
+                </RadioGroup>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
     </LinearLayout>
 

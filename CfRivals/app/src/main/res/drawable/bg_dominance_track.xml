@@ -4,6 +4,6 @@
 
     <corners android:radius="6dp" />
 
-    <solid android:color="#333333" />
+    <solid android:color="?attr/app_border" />
 
 </shape>

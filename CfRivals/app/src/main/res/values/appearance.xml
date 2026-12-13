@@ -1,0 +1,17 @@
+<resources>
+    <string name="appearance_heading">Appearance</string>
+    <string name="theme_system">Follow device</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <color name="accent_container">#DDE8FF</color>
+    <color name="on_accent_container">#173B77</color>
+    <color name="appearance_error">#A12B3D</color>
+    <style name="AppearanceChoice" parent="Widget.MaterialComponents.CompoundButton.RadioButton">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:saveEnabled">false</item>
+        <item name="android:textColor">?attr/app_text_primary</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+</resources>
