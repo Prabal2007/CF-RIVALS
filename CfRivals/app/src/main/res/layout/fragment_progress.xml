@@ -8,6 +8,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="?attr/app_card"
+        app:tabMode="auto"
         app:tabTextColor="?attr/app_text_secondary"
         app:tabSelectedTextColor="?attr/neon_accent"
         app:tabIndicatorColor="?attr/neon_accent">
@@ -17,6 +18,9 @@
         <com.google.android.material.tabs.TabItem
             android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="@string/progress_contests_tab" />
+        <com.google.android.material.tabs.TabItem
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/saved_tab" />
     </com.google.android.material.tabs.TabLayout>
     <LinearLayout android:id="@+id/loadStatus"
         android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -31,6 +35,7 @@
             android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="@string/progress_retry" />
     </LinearLayout>
+    <include android:id="@+id/savedPanel" layout="@layout/saved_retries" />
     <include android:id="@+id/roundReview" layout="@layout/contest_review" />
     <ScrollView android:id="@+id/overview" android:layout_width="match_parent"
         android:layout_height="match_parent" android:visibility="gone">

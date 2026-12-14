@@ -24,6 +24,7 @@ import com.example.cfrivals.Adapter.ProblemAdapter
 import com.example.cfrivals.Models.DifficultyBand
 import com.example.cfrivals.Models.PracticeProfile
 import com.example.cfrivals.Models.ProgressLoad
+import com.example.cfrivals.Models.RetryQueue
 import com.example.cfrivals.Models.WeeklyProgress
 import com.example.cfrivals.Models.WeeklyProgress.Companion.DAY
 import com.example.cfrivals.Models.WeeklyProgress.Companion.PAGE_WEEKS
@@ -44,7 +45,9 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
     private val model: WeeklyProgressViewModel by activityViewModels()
     private var pageEnd: Long? = null
     private var selected: Long? = null
-    private var reviewing = false
+    private enum class Section { WEEKLY, CONTESTS, SAVED }
+    private var section = Section.WEEKLY
+    private var savedPanel: SavedRetriesPanel? = null
     private var reviewPanel: ContestReviewPanel? = null
     private val utc = TimeZone.getTimeZone("UTC")
     private val longDate = DateFormat.getDateInstance(DateFormat.MEDIUM).apply { timeZone = utc }
@@ -56,10 +59,18 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
         val profile = PracticeProfile.read(requireContext().getSharedPreferences("CF_PREFS", Context.MODE_PRIVATE))
         pageEnd = savedInstanceState?.takeIf { it.containsKey("end") }?.getLong("end")
         selected = savedInstanceState?.takeIf { it.containsKey("selected") }?.getLong("selected")
-        reviewing = savedInstanceState?.getBoolean("reviewing") == true
-        val review = ContestReviewPanel(b.roundReview, profile, savedInstanceState) {
-            model.load(profile, refresh = true)
-        }
+        section = Section.entries.getOrNull(savedInstanceState?.getInt("section") ?: 0) ?: Section.WEEKLY
+        fun select(target: Section) = b.progressTabs.getTabAt(target.ordinal)?.select()
+        fun refresh() = model.load(profile, refresh = true)
+        val queue = RetryQueue(requireContext(), profile)
+        val saved = SavedRetriesPanel(b.savedPanel, profile, queue, savedInstanceState,
+            browse = { select(Section.CONTESTS) }, refresh = ::refresh)
+        savedPanel = saved
+        val review = ContestReviewPanel(b.roundReview, profile, savedInstanceState, queue,
+            viewSaved = { contestId, index ->
+                saved.reveal(contestId, index)
+                select(Section.SAVED)
+            }, refresh = ::refresh)
         reviewPanel = review
         val palette = resources.obtainTypedArray(R.array.progress_band_colors)
         try {
@@ -82,8 +93,8 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
         }
         val back = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
-                if (reviewing) {
-                    b.progressTabs.getTabAt(0)?.select()
+                if (section != Section.WEEKLY) {
+                    select(Section.WEEKLY)
                     return
                 }
                 isEnabled = false
@@ -148,11 +159,15 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
             }
         }
         fun render(state: ProgressLoad) {
+            val reviewing = section == Section.CONTESTS
+            val showingSaved = section == Section.SAVED
             b.loadStatus.isVisible = state.loading || state.failed
             b.spinner.isVisible = state.loading
             b.refresh.isEnabled = !state.loading
             b.retry.isVisible = state.failed
             b.statusText.setText(when {
+                showingSaved && state.loading -> R.string.saved_loading
+                showingSaved -> R.string.saved_stale
                 state.loading -> R.string.progress_loading
                 reviewing && state.snapshot == null -> R.string.review_failed
                 reviewing -> R.string.review_stale
@@ -161,21 +176,23 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
             })
             val data = state.snapshot
             b.roundReview.root.isVisible = reviewing && data != null
-            back.isEnabled = reviewing || (data != null && selected != null)
-            if (reviewing || data == null) {
+            b.savedPanel.root.isVisible = showingSaved
+            back.isEnabled = section != Section.WEEKLY || (data != null && selected != null)
+            if (section != Section.WEEKLY || data == null) {
                 b.overview.isVisible = false
                 b.detail.isVisible = false
-                if (data != null) review.render(data.review, state.loading)
+                if (showingSaved) saved.render(state.loading, state.failed)
+                if (reviewing && data != null) review.render(data.review, state.loading, data.checkedAt)
             } else {
                 draw(data.weekly)
             }
         }
-        b.retry.setOnClickListener { model.load(profile, refresh = true) }
-        b.refresh.setOnClickListener { model.load(profile, refresh = true) }
-        if (reviewing) b.progressTabs.getTabAt(1)?.select()
+        b.retry.setOnClickListener { refresh() }
+        b.refresh.setOnClickListener { refresh() }
+        select(section)
         b.progressTabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab) {
-                reviewing = tab.position == 1
+                section = Section.entries[tab.position]
                 model.state.value?.let { render(it) }
             }
             override fun onTabUnselected(tab: TabLayout.Tab) = Unit
@@ -249,11 +266,14 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
         super.onSaveInstanceState(outState)
         pageEnd?.let { outState.putLong("end", it) }
         selected?.let { outState.putLong("selected", it) }
-        outState.putBoolean("reviewing", reviewing)
+        outState.putInt("section", section.ordinal)
+        savedPanel?.saveState(outState)
         reviewPanel?.saveState(outState)
     }
 
     override fun onDestroyView() {
+        savedPanel?.close()
+        savedPanel = null
         reviewPanel?.close()
         reviewPanel = null
         super.onDestroyView()

@@ -1,7 +1,5 @@
 package com.example.cfrivals.Fragments
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
 import android.icu.text.DateIntervalFormat
 import android.icu.util.DateInterval
 import android.os.Bundle
@@ -9,11 +7,11 @@ import android.view.LayoutInflater
 import android.widget.ArrayAdapter
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
-import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
 import com.example.cfrivals.Models.ContestReview
 import com.example.cfrivals.Models.PracticeProfile
+import com.example.cfrivals.Models.RetryQueue
 import com.example.cfrivals.Models.ReviewOutcome
 import com.example.cfrivals.Models.ReviewedProblem
 import com.example.cfrivals.Models.ReviewedRound
@@ -33,6 +31,8 @@ internal class ContestReviewPanel(
     private val binding: ContestReviewBinding,
     profile: PracticeProfile,
     savedState: Bundle?,
+    private val queue: RetryQueue = RetryQueue(binding.root.context, profile),
+    private val viewSaved: (Int, String) -> Unit = { _, _ -> },
     refresh: () -> Unit
 ) {
     private val context = binding.root.context
@@ -48,6 +48,8 @@ internal class ContestReviewPanel(
     private val expanded = savedState?.getStringArrayList("reviewExpanded").orEmpty().toMutableSet()
     private var picker: AlertDialog? = null
     private var displayed: ContestReview? = null
+    private var savedKeys = emptySet<Pair<Int, String>>()
+    private var checkedAt = 0L
 
     init {
         ViewCompat.setAccessibilityHeading(binding.reviewTitle, true)
@@ -58,9 +60,12 @@ internal class ContestReviewPanel(
         binding.refreshReview.setOnClickListener { refresh() }
     }
 
-    fun render(review: ContestReview, loading: Boolean) {
+    fun render(review: ContestReview, loading: Boolean, checkedAt: Long = 0L) {
         binding.refreshReview.isEnabled = !loading
-        if (displayed === review) return
+        this.checkedAt = checkedAt
+        val keys = queue.read().mapTo(mutableSetOf()) { it.contestId to it.index }
+        if (displayed === review && savedKeys == keys) return
+        savedKeys = keys
         picker?.dismiss()
         displayed = review
         binding.coverage.isVisible = review.incomplete
@@ -113,10 +118,10 @@ internal class ContestReviewPanel(
             chip.isChecked = option == filter
             chip.setOnClickListener {
                 filter = option
-                showProblems(tasks)
+                showProblems(round, tasks)
             }
         }
-        showProblems(groups.getValue(filter))
+        showProblems(round, groups.getValue(filter))
     }
 
     private fun followUp(round: ReviewedRound): String {
@@ -139,7 +144,7 @@ internal class ContestReviewPanel(
         return lines.joinToString("\n")
     }
 
-    private fun showProblems(tasks: List<ReviewedProblem>) {
+    private fun showProblems(round: ReviewedRound, tasks: List<ReviewedProblem>) {
         binding.reviewProblems.removeAllViews()
         binding.noMatches.isVisible = tasks.isEmpty()
         for (task in tasks) {
@@ -177,12 +182,29 @@ internal class ContestReviewPanel(
                 if (task.outcome == ReviewOutcome.OPEN) R.string.review_retry_task else R.string.review_open_task
             )
             item.openProblem.contentDescription = context.getString(R.string.review_action_label, item.openProblem.text, title)
-            item.openProblem.setOnClickListener {
-                val url = "https://codeforces.com/contest/${problem.contestId}/problem/${problem.index}"
-                try {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-                } catch (_: ActivityNotFoundException) {
-                    Toast.makeText(context, R.string.review_no_browser, Toast.LENGTH_SHORT).show()
+            item.openProblem.setOnClickListener { context.openCodeforcesProblem(round.id, problem.index) }
+            val key = round.id to problem.index
+            if (task.outcome == ReviewOutcome.OPEN || key in savedKeys) {
+                item.saveRetry.isVisible = true
+                fun updateAction() {
+                    val saved = key in savedKeys
+                    item.saveRetry.setText(if (saved) R.string.saved_view else R.string.saved_add)
+                    item.saveRetry.setIconResource(if (saved) R.drawable.ic_bookmark_done else R.drawable.ic_bookmark)
+                    item.saveRetry.contentDescription = context.getString(
+                        R.string.review_action_label, item.saveRetry.text, title
+                    )
+                }
+                updateAction()
+                item.saveRetry.setOnClickListener {
+                    if (key in savedKeys) {
+                        viewSaved(round.id, problem.index)
+                    } else if (queue.save(round, task, checkedAt)) {
+                        savedKeys = savedKeys + key
+                        updateAction()
+                        Toast.makeText(context, R.string.saved_confirmation, Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(context, R.string.saved_failed, Toast.LENGTH_SHORT).show()
+                    }
                 }
             }
             binding.reviewProblems.addView(item.root)

@@ -1,0 +1,35 @@
+<resources>
+    <string name="saved_tab">Saved</string>
+    <string name="saved_heading">Saved retries</string>
+    <string name="saved_owner">%1$s · On this device</string>
+    <string name="saved_demo">Offline demo · Separate from your own list</string>
+    <string name="saved_add">Save for later</string>
+    <string name="saved_view">View saved</string>
+    <string name="saved_confirmation">Added to Saved</string>
+    <string name="saved_failed">Could not update your saved list.</string>
+    <string name="saved_unreadable">Could not read this list. Your saved data is still on this device.</string>
+    <string name="saved_loading">Checking saved problems…</string>
+    <string name="saved_stale">Refresh failed. Saved results may be out of date.</string>
+    <string name="saved_empty">No saved problems yet</string>
+    <string name="saved_hint">Open a finished round and choose “Save for later” on a problem you still want to solve.</string>
+    <string name="saved_browse">Review contests</string>
+    <string name="saved_all">All</string>
+    <string name="saved_solved">Solved</string>
+    <string name="saved_title">%1$d%2$s · %3$s</string>
+    <string name="saved_reason">Open in your review of %1$s</string>
+    <string name="saved_accepted">Accepted %1$s</string>
+    <string name="saved_uncertain">Uncertain · Last verified as %1$s</string>
+    <string name="saved_uncertain_hint">The latest history could not confirm this result.</string>
+    <string name="saved_time">Saved %1$s</string>
+    <string name="saved_checked">Last verified %1$s</string>
+    <string name="saved_remove">Remove</string>
+    <string name="saved_remove_title">Remove from Saved?</string>
+    <string name="saved_remove_detail">%1$s will be removed from this device. Your Codeforces submissions stay unchanged.</string>
+    <string name="saved_more">Show more problems</string>
+    <style name="SavedAction" parent="Widget.Material3.Button.TonalButton">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:layout_marginTop">4dp</item>
+    </style>
+</resources>

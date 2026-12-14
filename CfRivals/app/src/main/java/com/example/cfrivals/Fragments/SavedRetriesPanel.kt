@@ -1,0 +1,209 @@
+package com.example.cfrivals.Fragments
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+import androidx.core.view.ViewCompat
+import androidx.core.view.doOnNextLayout
+import androidx.core.view.isVisible
+import com.example.cfrivals.Models.PracticeProfile
+import com.example.cfrivals.Models.RetryQueue
+import com.example.cfrivals.Models.ReviewOutcome
+import com.example.cfrivals.Models.SavedRetry
+import com.example.cfrivals.R
+import com.example.cfrivals.databinding.ItemSavedRetryBinding
+import com.example.cfrivals.databinding.SavedRetriesBinding
+import com.google.android.material.chip.Chip
+import com.google.android.material.color.MaterialColors
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import java.text.DateFormat
+import java.util.Date
+
+internal fun Context.openCodeforcesProblem(contestId: Int, index: String) {
+    val uri = Uri.parse("https://codeforces.com/contest/$contestId/problem").buildUpon().appendPath(index).build()
+    try {
+        startActivity(Intent(Intent.ACTION_VIEW, uri))
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(this, R.string.review_no_browser, Toast.LENGTH_SHORT).show()
+    }
+}
+
+internal class SavedRetriesPanel(
+    private val binding: SavedRetriesBinding,
+    private val profile: PracticeProfile,
+    private val queue: RetryQueue,
+    savedState: Bundle?,
+    browse: () -> Unit,
+    refresh: () -> Unit
+) {
+    private enum class Filter(val label: Int) {
+        ALL(R.string.saved_all), OPEN(R.string.review_open),
+        UNCERTAIN(R.string.review_uncertain), SOLVED(R.string.saved_solved)
+    }
+
+    private val context = binding.root.context
+    private val inflater = LayoutInflater.from(context)
+    private val date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+    private var filter = Filter.entries.find { it.name == savedState?.getString("savedFilter") } ?: Filter.ALL
+    private var limit = savedState?.getInt("savedLimit", PAGE_SIZE) ?: PAGE_SIZE
+    private var dialog: AlertDialog? = null
+    private var target: Pair<Int, String>? = null
+
+    init {
+        ViewCompat.setAccessibilityHeading(binding.savedHeading, true)
+        binding.savedOwner.text = if (profile.demo) context.getString(R.string.saved_demo)
+            else context.getString(R.string.saved_owner, profile.handle)
+        binding.browseContests.setOnClickListener { browse() }
+        binding.refreshSaved.setOnClickListener { refresh() }
+    }
+
+    fun reveal(contestId: Int, index: String) {
+        filter = Filter.ALL
+        target = contestId to index
+    }
+
+    fun render(loading: Boolean, failed: Boolean) {
+        binding.refreshSaved.isEnabled = !loading
+        binding.refreshSaved.isVisible = !profile.demo && !failed
+        renderList()
+    }
+
+    private fun renderList() {
+        val items = queue.readForDisplay()
+        if (items.isNullOrEmpty()) binding.refreshSaved.isVisible = false
+        binding.savedEmpty.isVisible = items.isNullOrEmpty()
+        binding.savedEmpty.setText(if (items == null) R.string.saved_unreadable else R.string.saved_empty)
+        binding.savedHint.isVisible = items != null && items.isEmpty()
+        binding.browseContests.isVisible = binding.savedHint.isVisible
+        binding.savedFilters.removeAllViews()
+        binding.savedFilters.isVisible = false
+        if (items.isNullOrEmpty()) {
+            filter = Filter.ALL
+            display(emptyList())
+            return
+        }
+
+        val groups = items.groupBy {
+            when {
+                it.uncertain -> Filter.UNCERTAIN
+                it.outcome == ReviewOutcome.OPEN -> Filter.OPEN
+                else -> Filter.SOLVED
+            }
+        }
+        val ordered = Filter.entries.flatMap { groups[it].orEmpty() }
+        if (groups.size == 1) {
+            filter = Filter.ALL
+            display(ordered)
+            return
+        }
+        binding.savedFilters.isVisible = true
+        val choices = linkedMapOf(Filter.ALL to ordered)
+        Filter.entries.forEach { option -> groups[option]?.let { choices[option] = it } }
+        if (filter !in choices) filter = Filter.ALL
+        for ((option, tasks) in choices) {
+            val chip = inflater.inflate(R.layout.item_review_filter, binding.savedFilters, false) as Chip
+            chip.text = context.getString(R.string.review_filter, context.getString(option.label), tasks.size)
+            binding.savedFilters.addView(chip)
+            chip.isChecked = filter == option
+            chip.setOnClickListener {
+                filter = option
+                limit = PAGE_SIZE
+                display(tasks)
+            }
+        }
+        display(choices.getValue(filter))
+    }
+
+    private fun display(tasks: List<SavedRetry>) {
+        binding.savedItems.removeAllViews()
+        val position = target?.let { (id, index) -> tasks.indexOfFirst { it.matches(id, index) } }
+        target = null
+        if (position != null && position >= 0) {
+            limit = maxOf(limit, position + 1)
+            binding.root.doOnNextLayout {
+                val row = binding.savedItems.getChildAt(position) ?: return@doOnNextLayout
+                binding.root.scrollTo(0, if (position == 0) 0 else binding.savedItems.top + row.top)
+            }
+        }
+        fun append() {
+            val end = minOf(tasks.size, limit)
+            for (index in binding.savedItems.childCount until end) {
+                val item = ItemSavedRetryBinding.inflate(inflater, binding.savedItems, false)
+                bind(item, tasks[index])
+                binding.savedItems.addView(item.root)
+            }
+            binding.showMoreSaved.isVisible = end < tasks.size
+        }
+        append()
+        binding.showMoreSaved.setOnClickListener {
+            limit += PAGE_SIZE
+            append()
+        }
+    }
+
+    private fun bind(row: ItemSavedRetryBinding, saved: SavedRetry) {
+        val title = context.getString(R.string.saved_title, saved.contestId, saved.index, saved.title)
+        row.savedTitle.text = title
+        ViewCompat.setAccessibilityHeading(row.savedTitle, true)
+        val open = saved.outcome == ReviewOutcome.OPEN
+        val rating = saved.rating?.let { context.getString(R.string.progress_rating, it) }
+            ?: context.getString(R.string.progress_unrated)
+        val status = context.getString(if (open) R.string.review_open else R.string.saved_solved)
+        val label = if (saved.uncertain) context.getString(R.string.saved_uncertain, status) else status
+        row.savedStatus.text = context.getString(R.string.review_rating, label, rating)
+        row.savedStatus.setTextColor(when {
+            saved.uncertain -> MaterialColors.getColor(row.root, R.attr.app_text_primary)
+            open -> MaterialColors.getColor(row.root, R.attr.neon_accent)
+            else -> context.getColor(R.color.you_green)
+        })
+        row.savedReason.text = context.getString(R.string.saved_reason, saved.roundName)
+        row.savedEvidence.text = when {
+            saved.uncertain -> context.getString(R.string.saved_uncertain_hint)
+            saved.acceptedAt != null -> context.getString(R.string.saved_accepted, date.format(Date(saved.acceptedAt * 1000)))
+            else -> null
+        }
+        row.savedEvidence.isVisible = row.savedEvidence.text.isNotEmpty()
+        val checked = date.format(Date(saved.checkedAt * 1000))
+        row.savedDates.text = listOf(
+            context.getString(R.string.saved_time, date.format(Date(saved.savedAt * 1000))),
+            context.getString(R.string.saved_checked, checked)
+        ).joinToString("\n")
+        row.openSaved.setText(if (open && !saved.uncertain) R.string.review_retry_task else R.string.review_open_task)
+        for (button in listOf(row.openSaved, row.removeSaved)) {
+            button.contentDescription = context.getString(R.string.review_action_label, button.text, title)
+        }
+        row.openSaved.setOnClickListener { context.openCodeforcesProblem(saved.contestId, saved.index) }
+        row.removeSaved.setOnClickListener {
+            dialog = MaterialAlertDialogBuilder(context)
+                .setTitle(R.string.saved_remove_title)
+                .setMessage(context.getString(R.string.saved_remove_detail, title))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.saved_remove) { _, _ ->
+                    if (queue.remove(saved)) {
+                        renderList()
+                    } else {
+                        Toast.makeText(context, R.string.saved_failed, Toast.LENGTH_SHORT).show()
+                    }
+                }
+                .show()
+        }
+    }
+
+    fun saveState(out: Bundle) {
+        out.putString("savedFilter", filter.name)
+        out.putInt("savedLimit", limit)
+    }
+
+    fun close() {
+        dialog?.dismiss()
+    }
+
+    private companion object {
+        const val PAGE_SIZE = 15
+    }
+}

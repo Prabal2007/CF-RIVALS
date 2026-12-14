@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="12dp"
+    app:cardBackgroundColor="?attr/app_card"
+    app:cardCornerRadius="16dp"
+    app:cardElevation="0dp"
+    app:strokeColor="?attr/app_border"
+    app:strokeWidth="1dp">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="8dp">
+        <TextView android:id="@+id/savedStatus" style="@style/ReviewText" android:textStyle="bold" />
+        <TextView android:id="@+id/savedTitle" style="@style/ReviewTitle" />
+        <TextView android:id="@+id/savedReason" style="@style/ReviewText" />
+        <TextView android:id="@+id/savedEvidence" style="@style/ReviewText" />
+        <TextView android:id="@+id/savedDates" style="@style/ReviewText" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/openSaved"
+            style="@style/SavedAction"
+            android:layout_marginTop="12dp"
+            android:text="@string/review_open_task" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/removeSaved"
+            style="@style/ReviewAction"
+            android:layout_gravity="center_horizontal"
+            android:textColor="?attr/app_text_secondary"
+            android:text="@string/saved_remove" />
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

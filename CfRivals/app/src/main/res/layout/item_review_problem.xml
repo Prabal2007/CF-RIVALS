@@ -41,5 +41,11 @@
                 android:layout_width="0dp"
                 android:layout_weight="1" />
         </LinearLayout>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/saveRetry"
+            style="@style/SavedAction"
+            android:visibility="gone"
+            app:icon="@drawable/ic_bookmark"
+            app:iconGravity="textStart" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>
