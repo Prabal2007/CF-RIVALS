@@ -1,5 +1,6 @@
 package com.example.cfrivals.Api
 
+import com.example.cfrivals.Models.Contest
 import com.example.cfrivals.Models.Submission
 import java.io.IOException
 import kotlin.time.TimeMark
@@ -30,14 +31,17 @@ class CodeforcesClient(
 
     suspend fun getUsers(handles: String) = paced { api.getUsers(handles) }
 
-    suspend fun getFinishedContestIds(): Set<Int> {
+    suspend fun getFinishedContestIds(): Set<Int> =
+        getRegularContests().filter { it.phase == "FINISHED" }.mapTo(mutableSetOf()) { it.id }
+
+    suspend fun getRegularContests(): List<Contest> {
         val response = paced { api.getContests(gym = false) }
         val body = response.body()
         val contests = body?.result
         if (!response.isSuccessful || body?.status != "OK" || contests == null) {
             throw SubmissionHistoryException("Could not verify finished contests. Please retry.")
         }
-        return contests.filter { it.phase == "FINISHED" }.mapTo(mutableSetOf()) { it.id }
+        return contests
     }
 
     suspend fun getSubmissionHistory(handle: String): List<Submission> {

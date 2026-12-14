@@ -23,6 +23,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.example.cfrivals.Adapter.ProblemAdapter
 import com.example.cfrivals.Models.DifficultyBand
 import com.example.cfrivals.Models.PracticeProfile
+import com.example.cfrivals.Models.ProgressLoad
 import com.example.cfrivals.Models.WeeklyProgress
 import com.example.cfrivals.Models.WeeklyProgress.Companion.DAY
 import com.example.cfrivals.Models.WeeklyProgress.Companion.PAGE_WEEKS
@@ -30,6 +31,7 @@ import com.example.cfrivals.Models.WeeklyProgress.Companion.WEEK
 import com.example.cfrivals.Models.WeeklyProgressViewModel
 import com.example.cfrivals.R
 import com.google.android.material.color.MaterialColors
+import com.google.android.material.tabs.TabLayout
 import com.example.cfrivals.databinding.FragmentProgressBinding
 import java.text.DateFormat
 import java.text.SimpleDateFormat
@@ -42,6 +44,8 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
     private val model: WeeklyProgressViewModel by activityViewModels()
     private var pageEnd: Long? = null
     private var selected: Long? = null
+    private var reviewing = false
+    private var reviewPanel: ContestReviewPanel? = null
     private val utc = TimeZone.getTimeZone("UTC")
     private val longDate = DateFormat.getDateInstance(DateFormat.MEDIUM).apply { timeZone = utc }
     private val shortDate = SimpleDateFormat("d MMM", Locale.getDefault()).apply { timeZone = utc }
@@ -52,6 +56,11 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
         val profile = PracticeProfile.read(requireContext().getSharedPreferences("CF_PREFS", Context.MODE_PRIVATE))
         pageEnd = savedInstanceState?.takeIf { it.containsKey("end") }?.getLong("end")
         selected = savedInstanceState?.takeIf { it.containsKey("selected") }?.getLong("selected")
+        reviewing = savedInstanceState?.getBoolean("reviewing") == true
+        val review = ContestReviewPanel(b.roundReview, profile, savedInstanceState) {
+            model.load(profile, refresh = true)
+        }
+        reviewPanel = review
         val palette = resources.obtainTypedArray(R.array.progress_band_colors)
         try {
             colors = IntArray(palette.length()) { palette.getColor(it, 0) }
@@ -73,6 +82,10 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
         }
         val back = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
+                if (reviewing) {
+                    b.progressTabs.getTabAt(0)?.select()
+                    return
+                }
                 isEnabled = false
                 showOverview()
             }
@@ -134,28 +147,42 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
                 showWeek(data, requireNotNull(selected))
             }
         }
-        b.retry.setOnClickListener { model.load(profile, refresh = true) }
-        b.refresh.setOnClickListener { model.load(profile, refresh = true) }
-        model.load(profile)
-        model.state.observe(viewLifecycleOwner) { state ->
+        fun render(state: ProgressLoad) {
             b.loadStatus.isVisible = state.loading || state.failed
             b.spinner.isVisible = state.loading
             b.refresh.isEnabled = !state.loading
             b.retry.isVisible = state.failed
             b.statusText.setText(when {
                 state.loading -> R.string.progress_loading
+                reviewing && state.snapshot == null -> R.string.review_failed
+                reviewing -> R.string.review_stale
                 state.snapshot == null -> R.string.progress_error
                 else -> R.string.progress_stale
             })
             val data = state.snapshot
-            if (data == null) {
+            b.roundReview.root.isVisible = reviewing && data != null
+            back.isEnabled = reviewing || (data != null && selected != null)
+            if (reviewing || data == null) {
                 b.overview.isVisible = false
                 b.detail.isVisible = false
-                back.isEnabled = false
+                if (data != null) review.render(data.review, state.loading)
             } else {
-                draw(data)
+                draw(data.weekly)
             }
         }
+        b.retry.setOnClickListener { model.load(profile, refresh = true) }
+        b.refresh.setOnClickListener { model.load(profile, refresh = true) }
+        if (reviewing) b.progressTabs.getTabAt(1)?.select()
+        b.progressTabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab) {
+                reviewing = tab.position == 1
+                model.state.value?.let { render(it) }
+            }
+            override fun onTabUnselected(tab: TabLayout.Tab) = Unit
+            override fun onTabReselected(tab: TabLayout.Tab) = Unit
+        })
+        model.load(profile)
+        model.state.observe(viewLifecycleOwner) { render(it) }
     }
 
     private fun dateRange(start: Long, end: Long) =
@@ -222,6 +249,14 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
         super.onSaveInstanceState(outState)
         pageEnd?.let { outState.putLong("end", it) }
         selected?.let { outState.putLong("selected", it) }
+        outState.putBoolean("reviewing", reviewing)
+        reviewPanel?.saveState(outState)
+    }
+
+    override fun onDestroyView() {
+        reviewPanel?.close()
+        reviewPanel = null
+        super.onDestroyView()
     }
 }
 

@@ -1,0 +1,64 @@
+<resources>
+    <string name="progress_weeks_tab">Weekly</string>
+    <string name="progress_contests_tab">Contests</string>
+    <string name="review_heading">Contest review</string>
+    <string name="review_choose">Choose round</string>
+    <string name="review_source">%1$s · Individual entries from public submissions</string>
+    <string name="review_demo">Offline demo · Sample results for real problems</string>
+    <string name="review_range">%1$s UTC</string>
+    <string name="review_picker_row">%1$s\n%2$s</string>
+    <string name="review_no_rounds">No individual entries found in finished regular rounds. Practice and virtual entries are excluded.</string>
+    <string name="review_incomplete">Some entries could not be verified. The list may be incomplete.</string>
+    <string name="review_unknown">Only final TESTS verdicts confirm results. Pretests, pending judging and conflicting records may leave a result uncertain.</string>
+    <string name="review_during">In round</string>
+    <string name="review_later">Solved later</string>
+    <string name="review_open">Open</string>
+    <string name="review_uncertain">Uncertain</string>
+    <string name="review_all">All problems</string>
+    <string name="review_outstanding">Open at finish</string>
+    <string name="review_seven">Solved in 7 days</string>
+    <string name="review_follow_up">Solved in seven days · %1$d of %2$d open at the finish</string>
+    <string name="review_follow_pending">Seven-day follow-up is still in progress. Counts show confirmed results so far.</string>
+    <string name="review_follow_uncertain">Some follow-up results are uncertain. Only confirmed solves are shown.</string>
+    <string name="review_none_open">No confirmed open problems at the finish.</string>
+    <string name="review_filter">%1$s · %2$d</string>
+    <string name="review_no_matches">No problems match this filter.</string>
+    <string name="review_final_attempt">Last submission · %1$s UTC</string>
+    <string name="review_problem">%1$s. %2$s</string>
+    <string name="review_rating">%1$s · %2$s</string>
+    <string name="review_first_round">First accepted in round · %1$s UTC</string>
+    <string name="review_first_after">First accepted in practice · %1$s UTC</string>
+    <string name="review_late">First solved after the seven-day window.</string>
+    <string name="review_list_attempts">Timeline</string>
+    <string name="review_hide_attempts">Hide timeline</string>
+    <string name="review_event">%1$s UTC · %2$s\n%3$s</string>
+    <string name="review_event_practice">Practice</string>
+    <string name="review_verdict_pending">Verdict pending</string>
+    <string name="review_testset_unverified">%1$s · Test set unverified</string>
+    <string name="review_testset">%1$s · %2$s</string>
+    <string name="review_open_task">Open problem</string>
+    <string name="review_retry_task">Retry problem</string>
+    <string name="review_action_label">%1$s, %2$s</string>
+    <string name="review_no_browser">No browser is available to open Codeforces.</string>
+    <string name="review_failed">Could not verify contest results. Please retry.</string>
+    <string name="review_stale">Refresh failed. Showing the previous review.</string>
+    <string name="review_refresh">Refresh results</string>
+    <style name="ReviewText" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">?attr/app_text_secondary</item>
+        <item name="android:layout_marginTop">6dp</item>
+    </style>
+    <style name="ReviewTitle" parent="ReviewText">
+        <item name="android:textColor">?attr/app_text_primary</item>
+        <item name="android:textSize">18sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="ReviewAction" parent="Widget.Material3.Button.TextButton">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+    </style>
+</resources>

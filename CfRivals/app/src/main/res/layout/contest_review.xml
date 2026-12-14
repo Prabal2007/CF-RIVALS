@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:visibility="gone">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+        <TextView
+            android:id="@+id/reviewTitle"
+            style="@style/ReviewTitle"
+            android:layout_marginTop="0dp"
+            android:text="@string/review_heading"
+            android:textSize="26sp" />
+        <TextView android:id="@+id/reviewSource" style="@style/ReviewText" />
+        <TextView
+            android:id="@+id/coverage"
+            style="@style/ReviewText"
+            android:text="@string/review_incomplete"
+            android:visibility="gone" />
+        <TextView
+            android:id="@+id/noRounds"
+            style="@style/ReviewText"
+            android:layout_marginTop="24dp"
+            android:text="@string/review_no_rounds"
+            android:visibility="gone" />
+        <LinearLayout
+            android:id="@+id/roundContent"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                app:cardBackgroundColor="?attr/app_card"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="0dp"
+                app:strokeColor="?attr/app_border"
+                app:strokeWidth="1dp">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="16dp"
+                    android:paddingTop="10dp"
+                    android:paddingBottom="8dp">
+                    <TextView android:id="@+id/roundName" style="@style/ReviewTitle" />
+                    <TextView android:id="@+id/roundDate" style="@style/ReviewText" />
+                    <TextView
+                        android:id="@+id/followUp"
+                        style="@style/ReviewText"
+                        android:layout_marginTop="12dp"
+                        android:textColor="?attr/app_text_primary" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/chooseRound"
+                        style="@style/ReviewAction"
+                        android:text="@string/review_choose" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/outcomes"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                app:singleSelection="true"
+                app:selectionRequired="true"
+                app:chipSpacingHorizontal="8dp"
+                app:chipSpacingVertical="0dp" />
+            <TextView
+                android:id="@+id/noMatches"
+                style="@style/ReviewText"
+                android:text="@string/review_no_matches"
+                android:visibility="gone" />
+            <LinearLayout
+                android:id="@+id/reviewProblems"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </LinearLayout>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/refreshReview"
+            style="@style/ReviewAction"
+            android:layout_marginTop="12dp"
+            android:text="@string/review_refresh" />
+    </LinearLayout>
+</ScrollView>

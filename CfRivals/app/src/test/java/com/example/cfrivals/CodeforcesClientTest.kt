@@ -27,19 +27,33 @@ class CodeforcesClientTest {
 
     private fun client(
         pageSize: Int,
+        contests: List<Contest>? = null,
         page: (from: Int, count: Int) -> Response<CFResponse<Submission>>
     ): CodeforcesClient {
         val api = object : CodeforcesApi {
             override suspend fun getUsers(handles: String): Response<CFResponse<User>> =
                 error("This test only reads submissions")
 
-            override suspend fun getContests(gym: Boolean): Response<CFResponse<Contest>> =
-                error("This test only reads submissions")
+            override suspend fun getContests(gym: Boolean): Response<CFResponse<Contest>> {
+                check(!gym)
+                return Response.success(CFResponse("OK", requireNotNull(contests)))
+            }
 
             override suspend fun getStatus(handle: String, from: Int, count: Int) =
                 page(from, count)
         }
         return CodeforcesClient(api, minIntervalMillis = 0, pageSize = pageSize)
+    }
+
+    @Test
+    fun contestReviewReadsTimingWhilePracticeOnlyReceivesFinishedIds() = runBlocking {
+        val regular = listOf(
+            Contest(12, "CODING", "Live", 100, 60),
+            Contest(11, "FINISHED", "Earlier", 20, 60)
+        )
+        val source = client(10, regular) { _, _ -> error("This test only reads contest metadata") }
+        assertEquals(regular, source.getRegularContests())
+        assertEquals(setOf(11), source.getFinishedContestIds())
     }
 
     @Test

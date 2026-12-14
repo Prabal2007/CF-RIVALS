@@ -1,7 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="vertical" android:background="?attr/app_background">
+    <com.google.android.material.tabs.TabLayout
+        android:id="@+id/progressTabs"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?attr/app_card"
+        app:tabTextColor="?attr/app_text_secondary"
+        app:tabSelectedTextColor="?attr/neon_accent"
+        app:tabIndicatorColor="?attr/neon_accent">
+        <com.google.android.material.tabs.TabItem
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/progress_weeks_tab" />
+        <com.google.android.material.tabs.TabItem
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/progress_contests_tab" />
+    </com.google.android.material.tabs.TabLayout>
     <LinearLayout android:id="@+id/loadStatus"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="horizontal" android:gravity="center_vertical"
@@ -15,6 +31,7 @@
             android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="@string/progress_retry" />
     </LinearLayout>
+    <include android:id="@+id/roundReview" layout="@layout/contest_review" />
     <ScrollView android:id="@+id/overview" android:layout_width="match_parent"
         android:layout_height="match_parent" android:visibility="gone">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"

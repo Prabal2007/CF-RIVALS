@@ -15,10 +15,12 @@ data class User(
 
 data class Submission(
     val id: Long,
-    val verdict: String,
+    val verdict: String?,
     val problem: Problem,
     val author: SubmissionParty? = null,
-    val creationTimeSeconds: Long = 0
+    val creationTimeSeconds: Long = 0,
+    val testset: String? = null,
+    val contestId: Int? = null
 )
 
 data class SubmissionParty(val participantType: String?, val members: List<PartyMember>?, val teamId: Long?)
@@ -29,7 +31,13 @@ internal fun SubmissionParty?.isIndividualAttemptBy(handle: String): Boolean =
         members?.singleOrNull()?.handle.equals(handle, ignoreCase = true)
 
 data class PartyMember(val handle: String?)
-data class Contest(val id: Int, val phase: String?)
+data class Contest(
+    val id: Int,
+    val phase: String?,
+    val name: String? = null,
+    val startTimeSeconds: Long? = null,
+    val durationSeconds: Long? = null
+)
 
 data class Problem(
     val contestId: Int,
