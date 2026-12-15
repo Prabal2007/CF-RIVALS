@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:visibility="gone" android:saveEnabled="false">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="16dp">
+        <LinearLayout android:id="@+id/topicControls" android:orientation="vertical"
+            android:layout_width="match_parent" android:layout_height="wrap_content">
+            <TextView android:id="@+id/topicHeading" style="@style/ReviewTitle"
+                android:layout_marginTop="0dp" android:textSize="26sp" android:text="@string/topic_heading" />
+            <TextView android:id="@+id/topicSource" style="@style/ReviewText" android:text="@string/topic_demo" />
+            <TextView style="@style/ReviewText" android:text="@string/topic_explain" />
+            <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/topicCompare"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="6dp" android:minHeight="48dp" android:textStyle="bold"
+                android:saveEnabled="false" android:textSize="16sp" android:textColor="?attr/app_text_primary"
+                app:switchPadding="12dp" />
+            <TextView android:id="@+id/topicStatus" style="@style/ReviewText"
+                android:accessibilityLiveRegion="polite" android:textColor="?attr/app_text_primary" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/topicRetry"
+                style="@style/ReviewAction" android:text="@string/weekly_compare_retry" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/topicBand"
+                style="@style/TopicButton" />
+            <TextView android:id="@+id/topicPrimary" style="@style/RatingLabel"
+                android:textColor="@color/rating_owner" />
+            <TextView android:id="@+id/topicSecondary" style="@style/RatingLabel"
+                android:textColor="@color/rating_rival" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="horizontal">
+                <com.google.android.material.button.MaterialButton android:id="@+id/topicEarlier"
+                    style="@style/ReviewAction" android:layout_width="0dp" android:layout_weight="1"
+                    android:text="@string/topic_earlier" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/topicLater"
+                    style="@style/ReviewAction" android:layout_width="0dp" android:layout_weight="1"
+                    android:text="@string/topic_later" />
+            </LinearLayout>
+            <com.google.android.material.button.MaterialButton android:id="@+id/topicLatest"
+                style="@style/ReviewAction" android:text="@string/topic_latest" />
+            <TextView android:id="@+id/topicCoverage" style="@style/ReviewText"
+                android:text="@string/topic_incomplete" android:textColor="?attr/app_text_primary" />
+            <TextView android:id="@+id/topicEmpty" style="@style/ReviewText"
+                android:text="@string/topic_no_rows" android:textColor="?attr/app_text_primary" />
+            <TextView android:id="@+id/topicGuide" style="@style/ReviewText" android:text="@string/topic_guide" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/topicDetails" android:orientation="vertical"
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone">
+            <com.google.android.material.button.MaterialButton android:id="@+id/topicBack"
+                style="@style/ReviewAction" android:text="@string/topic_back" />
+            <TextView android:id="@+id/topicTitle" style="@style/ReviewTitle" android:textSize="24sp" />
+            <TextView android:id="@+id/topicPeriod" style="@style/ReviewText" />
+            <TextView android:id="@+id/topicSummary" style="@style/ReviewTitle" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/topicFilter"
+                style="@style/TopicButton" />
+            <TextView android:id="@+id/topicPage" style="@style/ReviewText" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/topicItems"
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/topicMore"
+            style="@style/ReviewAction" android:text="@string/topic_more" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/topicFewer"
+            style="@style/ReviewAction" android:text="@string/topic_fewer" />
+        <TextView android:id="@+id/topicSample" style="@style/ReviewText" android:text="@string/topic_small" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/topicRefresh"
+            style="@style/ReviewAction" android:text="@string/progress_refresh" />
+    </LinearLayout>
+</ScrollView>

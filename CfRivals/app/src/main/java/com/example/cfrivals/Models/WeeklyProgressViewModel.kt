@@ -7,13 +7,19 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import com.example.cfrivals.Api.RetrofitClient
 
-data class ProgressSnapshot(val weekly: WeeklyProgress, val review: ContestReview, val checkedAt: Long)
+data class ProgressSnapshot(
+    val weekly: WeeklyProgress,
+    val review: ContestReview,
+    val checkedAt: Long,
+    val topics: TopicHistory = TopicHistory(emptyList())
+)
 
 data class ComparisonLoad(
     val enabled: Boolean = false,
     val loading: Boolean = false,
     val failed: Boolean = false,
-    val weekly: WeeklyProgress? = null
+    val weekly: WeeklyProgress? = null,
+    val topics: TopicHistory? = null
 )
 
 data class ProgressLoad(

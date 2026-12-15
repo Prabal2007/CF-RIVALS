@@ -23,7 +23,7 @@ internal class WeeklyProgressSession(
     private var ownerJob: Job? = null
     private var rivalJob: Job? = null
     private var contests: List<Contest>? = null
-    private var cachedRival: WeeklyProgress? = null
+    private var cachedRival: ComparisonLoad? = null
     private var state = ProgressLoad()
         set(value) {
             field = value
@@ -48,7 +48,8 @@ internal class WeeklyProgressSession(
         val comparison = if (sameOwner) state.comparison.copy(loading = false) else ComparisonLoad()
         if (profile.demo) {
             val now = clock()
-            publish(profile, ProgressSnapshot(weeklyDemo(now), contestDemo(now), now), null, comparison.enabled)
+            val snapshot = ProgressSnapshot(weeklyDemo(now), contestDemo(now), now, topicDemo(now))
+            publish(profile, snapshot, null, comparison.enabled)
             return
         }
         val handle = profile.handle
@@ -64,8 +65,10 @@ internal class WeeklyProgressSession(
                 val snapshot = withContext(worker) {
                     val now = clock()
                     ProgressSnapshot(
-                        WeeklyProgress.fromCatalog(handle, submissions, rounds.orEmpty(), now),
-                        ContestReview.from(handle, submissions, rounds.orEmpty(), now), now
+                        weekly = WeeklyProgress.fromCatalog(handle, submissions, rounds.orEmpty(), now),
+                        review = ContestReview.from(handle, submissions, rounds.orEmpty(), now),
+                        checkedAt = now,
+                        topics = topics(handle, submissions, rounds.orEmpty(), now)
                     )
                 }
                 ensureActive()
@@ -103,8 +106,9 @@ internal class WeeklyProgressSession(
         if (!refresh && state.comparison.enabled && state.comparison.loading) return
         rivalJob?.cancel()
         val snapshot = state.snapshot
-        if (!refresh && cachedRival != null) {
-            state = state.copy(comparison = ComparisonLoad(enabled = true, weekly = cachedRival))
+        val cached = cachedRival
+        if (!refresh && cached != null) {
+            state = state.copy(comparison = cached)
         } else if (snapshot == null || state.loading) {
             state = state.copy(comparison = ComparisonLoad(enabled = true, failed = state.failed))
         } else {
@@ -115,7 +119,13 @@ internal class WeeklyProgressSession(
     private fun loadRival(snapshot: ProgressSnapshot) {
         val profile = active ?: return
         if (profile.demo) {
-            showRival(weeklyRivalDemo(snapshot.checkedAt))
+            showRival(
+                ComparisonLoad(
+                    enabled = true,
+                    weekly = weeklyRivalDemo(snapshot.checkedAt),
+                    topics = topicDemo(snapshot.checkedAt, rival = true)
+                )
+            )
             return
         }
         val handle = profile.rival ?: return
@@ -126,11 +136,15 @@ internal class WeeklyProgressSession(
                 val submissions = history(handle)
                 // A verified empty owner history needs no catalog until the rival has records.
                 val rounds = contests ?: if (submissions.isEmpty()) emptyList() else catalog()
-                val weekly = withContext(worker) {
-                    WeeklyProgress.fromCatalog(handle, submissions, rounds, snapshot.checkedAt, clock())
+                val comparison = withContext(worker) {
+                    ComparisonLoad(
+                        enabled = true,
+                        weekly = WeeklyProgress.fromCatalog(handle, submissions, rounds, snapshot.checkedAt, clock()),
+                        topics = topics(handle, submissions, rounds, snapshot.checkedAt)
+                    )
                 }
                 ensureActive()
-                showRival(weekly)
+                showRival(comparison)
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (_: Exception) {
@@ -140,8 +154,19 @@ internal class WeeklyProgressSession(
         }
     }
 
-    private fun showRival(weekly: WeeklyProgress) {
-        cachedRival = weekly
-        state = state.copy(comparison = ComparisonLoad(enabled = true, weekly = weekly))
+    private fun showRival(comparison: ComparisonLoad) {
+        cachedRival = comparison
+        state = state.copy(comparison = comparison)
+    }
+
+    private fun topics(
+        handle: String, submissions: List<Submission>, rounds: List<Contest>, cutoff: Long
+    ): TopicHistory = try {
+        TopicHistory.from(handle, submissions, rounds, cutoff)
+    } catch (cancel: CancellationException) {
+        throw cancel
+    } catch (_: RuntimeException) {
+        // Malformed topic metadata must not erase a verified weekly graph or review.
+        TopicHistory(emptyList(), incomplete = true)
     }
 }

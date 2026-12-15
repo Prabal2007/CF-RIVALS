@@ -1,0 +1,55 @@
+<resources>
+    <string name="topic_tab">Topics</string>
+    <string name="topic_heading">Practice by topic</string>
+    <string name="topic_demo">Offline demo · Sample attempts</string>
+    <string name="topic_explain">Of the problems you first tried, how many did you solve within seven days?</string>
+    <string name="topic_band">Difficulty · %1$s</string>
+    <string name="topic_all">All ratings</string>
+    <string name="topic_current">Selected</string>
+    <string name="topic_previous">Previous</string>
+    <string name="topic_dates">%1$s · %2$s – %3$s UTC</string>
+    <string name="topic_earlier">Earlier</string>
+    <string name="topic_later">Later</string>
+    <string name="topic_latest">Latest activity</string>
+    <string name="topic_loading">Checking %1$s’s attempts…</string>
+    <string name="topic_checking">Checking first attempts and solves…</string>
+    <string name="topic_error">Could not load topic practice. Please retry.</string>
+    <string name="topic_stale">Refresh failed. Showing the last verified attempts.</string>
+    <string name="topic_failed">Could not load %1$s. Your attempts are still available.</string>
+    <string name="topic_incomplete">Some attempts lack dates or tags. Affected rates are unavailable.</string>
+    <string name="topic_no_rows">No matching first attempts in this period. Try a different difficulty or date range.</string>
+    <string name="topic_guide">Tap a bar for problems. Each attempt stays pending for seven days, even after a solve. Topics overlap, so their counts cannot be added.</string>
+    <string name="topic_small">Treat rates based on fewer than five problems as early results.</string>
+    <string name="topic_score">%1$d of %2$d · %3$d%%</string>
+    <string name="topic_uncertain">%1$d of %2$d confirmed · Rate unavailable</string>
+    <string name="topic_pending_count">%1$d pending</string>
+    <string name="topic_unknown_count">%1$d unverified</string>
+    <string name="topic_none">No attempts</string>
+    <string name="topic_waiting">No completed observations</string>
+    <string name="topic_label">%1$s · %2$s</string>
+    <string name="topic_open_list">%1$s, %2$s. %3$s. Show matching problems.</string>
+    <string name="topic_back">Back to topics</string>
+    <string name="topic_filter">Show · %1$s (%2$d)</string>
+    <string name="topic_filter_all">All problems</string>
+    <string name="topic_on_time">Solved within 7 days</string>
+    <string name="topic_late">Solved later</string>
+    <string name="topic_open">Unfinished</string>
+    <string name="topic_pending">Pending</string>
+    <string name="topic_unknown">Unverified</string>
+    <string name="topic_attempt">First attempt · %1$s UTC</string>
+    <string name="topic_accepted">First solve · %1$s UTC</string>
+    <string name="topic_followup">Follow-up ends · %1$s UTC</string>
+    <string name="topic_choice">%1$s (%2$d)</string>
+    <string name="topic_select_band">Choose difficulty</string>
+    <string name="topic_select_outcome">Choose outcome</string>
+    <string name="topic_solo_title">%1$s · Four-week periods</string>
+    <string name="topic_more">More problems</string>
+    <string name="topic_fewer">Previous problems</string>
+    <string name="topic_range">%1$d–%2$d of %3$d</string>
+    <style name="TopicButton" parent="ReviewAction">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:gravity">start|center_vertical</item>
+        <item name="android:textAlignment">viewStart</item>
+        <item name="android:maxLines">4</item>
+    </style>
+</resources>

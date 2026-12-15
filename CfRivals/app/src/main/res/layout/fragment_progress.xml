@@ -26,6 +26,9 @@
         <com.google.android.material.tabs.TabItem
             android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="@string/rating_tab" />
+        <com.google.android.material.tabs.TabItem
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/topic_tab" />
     </com.google.android.material.tabs.TabLayout>
     <include android:id="@+id/ratingsPanel" layout="@layout/rating_history" />
     <LinearLayout android:id="@+id/loadStatus"
@@ -41,6 +44,7 @@
             android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="@string/progress_retry" />
     </LinearLayout>
+    <include android:id="@+id/topicsPanel" layout="@layout/practice_topics" />
     <include android:id="@+id/savedPanel" layout="@layout/saved_retries" />
     <include android:id="@+id/roundReview" layout="@layout/contest_review" />
     <ScrollView android:id="@+id/overview" android:layout_width="match_parent"

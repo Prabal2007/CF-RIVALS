@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:gravity="center_vertical" android:minHeight="56dp"
+    android:background="?attr/selectableItemBackground" android:paddingVertical="6dp">
+    <TextView android:id="@+id/barLabel" style="@style/RatingLabel"
+        android:importantForAccessibility="no" android:layout_marginTop="0dp" />
+    <ProgressBar android:id="@+id/barProgress" style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent" android:layout_height="12dp" android:max="100"
+        android:saveEnabled="false" android:importantForAccessibility="no"
+        android:progressBackgroundTint="?attr/app_border" />
+</LinearLayout>

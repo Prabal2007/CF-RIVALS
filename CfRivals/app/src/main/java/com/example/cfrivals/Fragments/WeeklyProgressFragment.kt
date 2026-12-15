@@ -36,7 +36,8 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
     private val model: WeeklyProgressViewModel by activityViewModels()
     private var pageEnd: Long? = null
     private var selected: Long? = null
-    private enum class Section { WEEKLY, CONTESTS, SAVED, RATINGS }
+    private enum class Section { WEEKLY, CONTESTS, SAVED, RATINGS, TOPICS }
+    private var topicsPanel: TopicPanel? = null
     private val ratingsModel: RatingViewModel by activityViewModels()
     private var ratingsPanel: RatingHistoryPanel? = null
     private var section = Section.WEEKLY
@@ -71,6 +72,12 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
         val ownerName = if (profile.demo) getString(R.string.weekly_sample_owner) else profile.handle.orEmpty()
         val rivalName = if (profile.demo) getString(R.string.weekly_sample_rival) else profile.rival.orEmpty()
         val chart = WeeklyChart(requireContext(), ownerName, rivalName)
+        val topics = TopicPanel(b.topicsPanel, ownerName, rivalName, profile.demo, savedInstanceState,
+            compare = { enabled, retry ->
+                viewingRival = false
+                model.compare(profile, enabled, retry)
+            }, refresh = ::refresh)
+        topicsPanel = topics
         val comparison = b.comparison
         comparison.root.isVisible = profile.demo || profile.isPair
         comparison.compareSwitch.text = getString(R.string.weekly_compare, rivalName)
@@ -98,6 +105,7 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
         }
         val back = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
+                if (section == Section.TOPICS && topics.back()) return
                 if (section != Section.WEEKLY) {
                     select(Section.WEEKLY)
                     return
@@ -228,6 +236,9 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
             b.statusText.setText(when {
                 showingSaved && state.loading -> R.string.saved_loading
                 showingSaved -> R.string.saved_stale
+                section == Section.TOPICS && state.loading -> R.string.topic_checking
+                section == Section.TOPICS && state.snapshot == null -> R.string.topic_error
+                section == Section.TOPICS -> R.string.topic_stale
                 state.loading -> R.string.progress_loading
                 reviewing && state.snapshot == null -> R.string.review_failed
                 reviewing -> R.string.review_stale
@@ -236,6 +247,8 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
                 else -> R.string.progress_stale
             })
             val data = state.snapshot
+            b.topicsPanel.root.isVisible = section == Section.TOPICS && data != null
+            if (section == Section.TOPICS && data != null) topics.render(state)
             b.roundReview.root.isVisible = reviewing && data != null
             b.savedPanel.root.isVisible = showingSaved
             back.isEnabled = section != Section.WEEKLY || (data != null && selected != null)
@@ -286,9 +299,12 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
         savedPanel?.saveState(outState)
         reviewPanel?.saveState(outState)
         ratingsPanel?.saveState(outState)
+        topicsPanel?.saveState(outState)
     }
 
     override fun onDestroyView() {
+        topicsPanel?.close()
+        topicsPanel = null
         ratingsPanel = null
         savedPanel?.close()
         savedPanel = null
