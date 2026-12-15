@@ -1,0 +1,38 @@
+<resources>
+    <string name="weekly_compare">Compare with %1$s</string>
+    <string name="weekly_sample_owner">Ada</string>
+    <string name="weekly_sample_rival">Lin</string>
+    <string name="weekly_left">Left · %1$s</string>
+    <string name="weekly_right">Right · %1$s</string>
+    <string name="weekly_fetching">Checking %1$s’s history…</string>
+    <string name="weekly_compare_error">Could not load %1$s. Showing your progress only.</string>
+    <string name="weekly_compare_stale">Refresh failed. Both histories are from the previous comparison.</string>
+    <string name="weekly_detail_failed">Could not load %1$s. Go back to weeks to retry.</string>
+    <string name="weekly_compare_retry">Retry comparison</string>
+    <string name="weekly_shared">Last week both solved</string>
+    <string name="weekly_unknown">Unknown</string>
+    <string name="weekly_at_least">≥%1$d</string>
+    <string name="weekly_partial">At least %1$s</string>
+    <string name="weekly_coverage">Some results could not be verified. A dash means unknown. ≥ marks a minimum count.</string>
+    <string name="weekly_other_coverage">Some weeks outside this range have unverified results.</string>
+    <string name="weekly_partial_list">This week has unverified results. Only confirmed solves are listed.</string>
+    <string name="weekly_pair_accessibility">Week of %1$s UTC. %2$s. %3$s. Show problems for either handle.</string>
+    <string name="weekly_person">%1$s · %2$s</string>
+    <string name="weekly_bar_person">%1$s, %2$s</string>
+    <string name="weekly_empty_person">%1$s has no verified individual solves in finished rounds.</string>
+    <string name="weekly_problem_id">%1$d%2$s · %3$s</string>
+    <string name="weekly_open_problem">Open %1$s, %2$s on Codeforces</string>
+    <style name="WeeklyPerson" parent="ReviewTitle">
+        <item name="android:layout_marginTop">0dp</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+    <style name="WeeklyChoice" parent="Widget.Material3.Chip.Filter">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:checkable">true</item>
+        <item name="android:saveEnabled">false</item>
+        <item name="android:textColor">?attr/app_text_primary</item>
+        <item name="ensureMinTouchTargetSize">true</item>
+        <item name="chipMinTouchTargetSize">48dp</item>
+    </style>
+</resources>

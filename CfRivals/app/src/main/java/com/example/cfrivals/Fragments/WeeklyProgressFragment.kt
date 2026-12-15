@@ -2,15 +2,8 @@ package com.example.cfrivals.Fragments
 
 import android.content.Context
 import android.os.Bundle
-import android.text.SpannableStringBuilder
-import android.text.Spanned
-import android.text.style.ForegroundColorSpan
-import android.util.TypedValue
-import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.LinearLayout
-import android.widget.Space
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.core.view.ViewCompat
@@ -21,23 +14,20 @@ import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.cfrivals.Adapter.ProblemAdapter
-import com.example.cfrivals.Models.DifficultyBand
+import com.example.cfrivals.Models.ChartWeek
 import com.example.cfrivals.Models.PracticeProfile
 import com.example.cfrivals.Models.ProgressLoad
 import com.example.cfrivals.Models.RetryQueue
-import com.example.cfrivals.Models.WeeklyProgress
+import com.example.cfrivals.Models.WeeklyPage
 import com.example.cfrivals.Models.WeeklyProgress.Companion.DAY
 import com.example.cfrivals.Models.WeeklyProgress.Companion.PAGE_WEEKS
 import com.example.cfrivals.Models.WeeklyProgress.Companion.WEEK
 import com.example.cfrivals.Models.WeeklyProgressViewModel
 import com.example.cfrivals.R
-import com.google.android.material.color.MaterialColors
 import com.google.android.material.tabs.TabLayout
 import com.example.cfrivals.databinding.FragmentProgressBinding
 import java.text.DateFormat
-import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 import java.util.TimeZone
 import kotlin.math.roundToInt
 
@@ -51,8 +41,7 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
     private var reviewPanel: ContestReviewPanel? = null
     private val utc = TimeZone.getTimeZone("UTC")
     private val longDate = DateFormat.getDateInstance(DateFormat.MEDIUM).apply { timeZone = utc }
-    private val shortDate = SimpleDateFormat("d MMM", Locale.getDefault()).apply { timeZone = utc }
-    private lateinit var colors: IntArray
+    private var viewingRival = false
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val b = FragmentProgressBinding.bind(view)
@@ -72,12 +61,20 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
                 select(Section.SAVED)
             }, refresh = ::refresh)
         reviewPanel = review
-        val palette = resources.obtainTypedArray(R.array.progress_band_colors)
-        try {
-            colors = IntArray(palette.length()) { palette.getColor(it, 0) }
-        } finally {
-            palette.recycle()
+        val ownerName = if (profile.demo) getString(R.string.weekly_sample_owner) else profile.handle.orEmpty()
+        val rivalName = if (profile.demo) getString(R.string.weekly_sample_rival) else profile.rival.orEmpty()
+        val chart = WeeklyChart(requireContext(), ownerName, rivalName)
+        val comparison = b.comparison
+        comparison.root.isVisible = profile.demo || profile.isPair
+        comparison.compareSwitch.text = getString(R.string.weekly_compare, rivalName)
+        comparison.ownerLabel.text = getString(R.string.weekly_left, ownerName)
+        comparison.rivalLabel.text = getString(R.string.weekly_right, rivalName)
+        comparison.compareSwitch.setOnClickListener {
+            viewingRival = false
+            model.compare(profile, comparison.compareSwitch.isChecked)
         }
+        comparison.retryCompare.setOnClickListener { model.compare(profile, true, refresh = true) }
+        viewingRival = savedInstanceState?.getBoolean("viewingRival") == true
         b.scope.text = if (profile.demo) getString(R.string.progress_demo_scope)
             else getString(R.string.progress_live_scope, profile.handle)
         b.refresh.isVisible = !profile.demo
@@ -87,6 +84,7 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
         fun showOverview() {
             val previous = selected
             selected = null
+            viewingRival = false
             b.detail.isVisible = false
             b.overview.isVisible = true
             b.weeks.findViewWithTag<View>(previous)?.requestFocus()
@@ -104,58 +102,111 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, back)
         b.backToWeeks.setOnClickListener { back.handleOnBackPressed() }
 
-        fun showWeek(data: WeeklyProgress, start: Long) {
-            selected = start
-            val problems = data.weeks[start].orEmpty()
-            b.weekTitle.text = dateRange(start, start + 6 * DAY)
-            b.weekSummary.text = if (problems.isEmpty()) getString(R.string.progress_week_empty)
-                else getString(R.string.progress_week_summary, count(problems.size))
-            val groups = ConcatAdapter()
-            for ((rating, tasks) in problems.groupBy { it.rating }) {
-                val label = rating?.let { getString(R.string.progress_rating, it) } ?: getString(R.string.progress_unrated)
-                groups.addAdapter(RatingHeader(getString(R.string.progress_group, label, count(tasks.size))))
-                groups.addAdapter(ProblemAdapter(tasks))
+        fun showWeek(week: ChartWeek) {
+            selected = week.start
+            b.weekTitle.text = dateRange(week.start, week.start + 6 * DAY)
+            val rival = week.rival
+            val pair = model.state.value?.comparison
+            if (pair?.enabled != true) viewingRival = false
+            b.people.isVisible = rival != null
+            fun showList(other: Boolean) {
+                // A restored request for the rival must survive the owner arriving first.
+                viewingRival = other
+                if (other && rival == null) {
+                    b.weekSummary.text = if (pair?.failed == true) getString(R.string.weekly_detail_failed, rivalName)
+                        else getString(R.string.weekly_fetching, rivalName)
+                    b.problemList.adapter = null
+                    return
+                }
+                val bar = if (other) requireNotNull(rival) else week.owner
+                b.weekSummary.text = when {
+                    bar.uncertain -> getString(R.string.weekly_partial_list)
+                    bar.total == 0 -> getString(R.string.progress_week_empty)
+                    else -> getString(R.string.progress_week_summary, count(bar.total))
+                }
+                val groups = ConcatAdapter()
+                for ((rating, tasks) in bar.problems.groupBy { it.rating }) {
+                    val label = rating?.let { getString(R.string.progress_rating, it) }
+                        ?: getString(R.string.progress_unrated)
+                    groups.addAdapter(RatingHeader(getString(R.string.progress_group, label, count(tasks.size))))
+                    groups.addAdapter(ProblemAdapter(tasks, showId = true))
+                }
+                b.problemList.adapter = groups
             }
-            b.problemList.adapter = groups
+            if (rival != null) {
+                b.ownerProblems.text = getString(R.string.weekly_person, ownerName, chart.total(listOf(week.owner)))
+                b.rivalProblems.text = getString(R.string.weekly_person, rivalName, chart.total(listOf(rival)))
+                b.people.check(if (viewingRival) R.id.rivalProblems else R.id.ownerProblems)
+                b.ownerProblems.setOnClickListener { showList(false) }
+                b.rivalProblems.setOnClickListener { showList(true) }
+            }
+            showList(viewingRival)
             b.overview.isVisible = false
             b.detail.isVisible = true
             ViewCompat.setAccessibilityPaneTitle(b.detail, b.weekTitle.text)
             back.isEnabled = true
         }
 
-        fun draw(data: WeeklyProgress) {
-            val end = data.pageEndFor(selected ?: pageEnd)
-            pageEnd = end.takeIf { it < data.currentWeek }
-            val starts = (PAGE_WEEKS - 1 downTo 0).map { end - it * WEEK }
-            val maximum = starts.maxOf { data.weeks[it].orEmpty().size }.coerceAtLeast(1)
-            b.range.text = dateRange(starts.first(), end + 6 * DAY)
+        fun draw(state: ProgressLoad) {
+            val data = requireNotNull(state.snapshot).weekly
+            val pair = state.comparison
+            val rival = pair.weekly
+            val page = WeeklyPage(data, rival, selected ?: pageEnd)
+            pageEnd = page.end.takeIf { it < data.currentWeek }
+            comparison.compareSwitch.isChecked = pair.enabled
+            comparison.compareNotice.isVisible = pair.loading || pair.failed
+            comparison.compareSpinner.isVisible = pair.loading
+            comparison.compareMessage.text = when {
+                pair.loading -> getString(R.string.weekly_fetching, rivalName)
+                pair.failed -> getString(R.string.weekly_compare_error, rivalName)
+                else -> null
+            }
+            comparison.retryCompare.isVisible = pair.failed && !state.loading
+            comparison.compareTotals.isVisible = rival != null
+            if (rival != null) {
+                comparison.ownerTotal.text = chart.total(page.weeks.map { it.owner })
+                comparison.rivalTotal.text = chart.total(page.weeks.mapNotNull { it.rival })
+            }
+            b.range.text = dateRange(page.weeks.first().start, page.end + 6 * DAY)
             b.weeks.removeAllViews()
-            val usedBands = mutableSetOf<DifficultyBand>()
-            for (start in starts) {
-                val problems = data.weeks[start].orEmpty()
-                val bands = problems.groupingBy { DifficultyBand.of(it.rating) }.eachCount()
-                usedBands.addAll(bands.keys)
-                val week = weekColumn(start, problems.size, maximum, bands)
-                week.setOnClickListener { showWeek(data, start) }
-                b.weeks.addView(week, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            for (week in page.weeks) {
+                val column = chart.column(week, page.maximum)
+                column.setOnClickListener { showWeek(week) }
+                b.weeks.addView(column)
             }
-            b.legend.text = legend(usedBands)
-            b.legend.isVisible = usedBands.isNotEmpty()
-            b.noHistory.isVisible = data.firstWeek == null
-            b.older.isEnabled = data.firstWeek?.let { it < starts.first() } == true
-            b.newer.isEnabled = end < data.currentWeek
-            b.lastActive.isVisible = data.lastWeek?.let { it !in starts.first()..end } == true
-            b.older.setOnClickListener { pageEnd = end - PAGE_WEEKS * WEEK; draw(data) }
-            b.newer.setOnClickListener { pageEnd = end + PAGE_WEEKS * WEEK; draw(data) }
-            b.lastActive.setOnClickListener {
-                pageEnd = data.pageEndFor(data.lastWeek)
-                draw(data)
+            b.legend.text = chart.legend(page.bands)
+            b.legend.isVisible = page.bands.isNotEmpty()
+            b.weekCoverage.isVisible = data.incomplete || rival?.incomplete == true
+            val gaps = page.weeks.any { it.owner.uncertain || it.rival?.uncertain == true }
+            b.weekCoverage.setText(if (gaps) R.string.weekly_coverage else R.string.weekly_other_coverage)
+            b.noHistory.text = when {
+                rival == null && data.firstWeek == null && !data.incomplete -> getString(R.string.progress_no_history)
+                rival != null -> listOfNotNull(
+                    ownerName.takeIf { data.lastWeek == null && !data.incomplete },
+                    rivalName.takeIf { rival.lastWeek == null && !rival.incomplete }
+                ).joinToString("\n") { getString(R.string.weekly_empty_person, it) }
+                else -> null
             }
-            if (selected == null) {
+            b.noHistory.isVisible = b.noHistory.text.isNotEmpty()
+            b.older.isEnabled = page.earlier
+            b.newer.isEnabled = page.later
+            b.lastActive.isVisible = page.lastActive != null
+            b.sharedWeek.isVisible = page.sharedWeek != null
+            fun moveTo(anchor: Long?) {
+                pageEnd = anchor
+                b.weekViewport.scrollTo(0, 0)
+                draw(state)
+            }
+            b.older.setOnClickListener { moveTo(page.end - PAGE_WEEKS * WEEK) }
+            b.newer.setOnClickListener { moveTo(page.end + PAGE_WEEKS * WEEK) }
+            b.lastActive.setOnClickListener { moveTo(page.lastActive) }
+            b.sharedWeek.setOnClickListener { moveTo(page.sharedWeek) }
+            val active = page.weeks.find { it.start == selected }
+            if (active == null) {
                 b.overview.isVisible = true
                 b.detail.isVisible = false
             } else {
-                showWeek(data, requireNotNull(selected))
+                showWeek(active)
             }
         }
         fun render(state: ProgressLoad) {
@@ -171,6 +222,7 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
                 state.loading -> R.string.progress_loading
                 reviewing && state.snapshot == null -> R.string.review_failed
                 reviewing -> R.string.review_stale
+                state.comparison.weekly != null -> R.string.weekly_compare_stale
                 state.snapshot == null -> R.string.progress_error
                 else -> R.string.progress_stale
             })
@@ -184,7 +236,7 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
                 if (showingSaved) saved.render(state.loading, state.failed)
                 if (reviewing && data != null) review.render(data.review, state.loading, data.checkedAt)
             } else {
-                draw(data.weekly)
+                draw(state)
             }
         }
         b.retry.setOnClickListener { refresh() }
@@ -199,6 +251,9 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
             override fun onTabReselected(tab: TabLayout.Tab) = Unit
         })
         model.load(profile)
+        if (savedInstanceState?.getBoolean("comparing") == true && model.state.value?.comparison?.enabled != true) {
+            model.compare(profile, true)
+        }
         model.state.observe(viewLifecycleOwner) { render(it) }
     }
 
@@ -207,66 +262,13 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
 
     private fun count(n: Int) = resources.getQuantityString(R.plurals.progress_solve_count, n, n)
 
-    private fun weekColumn(start: Long, total: Int, max: Int, bands: Map<DifficultyBand, Int>): View {
-        val ctx = requireContext()
-        val column = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            tag = start
-            isFocusable = true
-            isClickable = true
-            val background = TypedValue()
-            ctx.theme.resolveAttribute(android.R.attr.selectableItemBackground, background, true)
-            setBackgroundResource(background.resourceId)
-            val breakdown = DifficultyBand.entries.mapNotNull { band ->
-                bands[band]?.let { n -> getString(R.string.progress_group, band.label, count(n)) }
-            }.joinToString(", ")
-            contentDescription = listOf(
-                getString(R.string.progress_accessible_week, longDate.format(Date(start * 1000)), count(total)),
-                breakdown
-            ).filter { it.isNotEmpty() }.joinToString(" ")
-        }
-        fun label(value: String) = TextView(ctx).apply {
-            text = value
-            setTextColor(MaterialColors.getColor(this, R.attr.app_text_secondary))
-            gravity = Gravity.CENTER
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }
-        column.addView(label(total.toString()))
-        val stack = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            weightSum = max.toFloat()
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-        }
-        val width = (28 * resources.displayMetrics.density).roundToInt()
-        column.addView(stack, LinearLayout.LayoutParams(width, width * 3))
-        if (max > total) stack.addView(Space(ctx), LinearLayout.LayoutParams(-1, 0, (max - total).toFloat()))
-        for (band in DifficultyBand.entries.reversed()) {
-            val n = bands[band] ?: continue
-            val segment = View(ctx).apply { setBackgroundColor(colors[band.ordinal]) }
-            stack.addView(segment, LinearLayout.LayoutParams(-1, 0, n.toFloat()))
-        }
-        column.addView(label(shortDate.format(Date(start * 1000))))
-        return column
-    }
-
-    private fun legend(bands: Set<DifficultyBand>): CharSequence {
-        val text = SpannableStringBuilder()
-        for (band in DifficultyBand.entries.filter { it in bands }) {
-            if (text.isNotEmpty()) text.append("   ")
-            val pos = text.length
-            text.append("■")
-            text.setSpan(ForegroundColorSpan(colors[band.ordinal]), pos, pos + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            text.append(" ").append(band.label)
-        }
-        return text
-    }
-
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         pageEnd?.let { outState.putLong("end", it) }
         selected?.let { outState.putLong("selected", it) }
         outState.putInt("section", section.ordinal)
+        outState.putBoolean("viewingRival", viewingRival)
+        outState.putBoolean("comparing", model.state.value?.comparison?.enabled == true)
         savedPanel?.saveState(outState)
         reviewPanel?.saveState(outState)
     }

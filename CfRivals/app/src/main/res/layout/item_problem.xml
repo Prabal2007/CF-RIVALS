@@ -38,8 +38,6 @@
                 android:id="@+id/txtPrblmName"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="2"
                 android:text="Problem Name"
                 android:textColor="?attr/app_text_primary"
                 android:textSize="16sp"
@@ -62,7 +60,7 @@
             android:layout_width="32dp"
             android:layout_height="32dp"
             android:layout_marginStart="12dp"
-            android:contentDescription="Open problem"
+            android:importantForAccessibility="no"
             android:padding="6dp"
             android:src="@android:drawable/ic_menu_send"
             app:tint="?attr/neon_accent" />

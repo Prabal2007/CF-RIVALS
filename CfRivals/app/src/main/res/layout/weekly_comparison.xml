@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="8dp"
+    android:orientation="vertical"
+    android:visibility="gone">
+    <com.google.android.material.materialswitch.MaterialSwitch
+        android:id="@+id/compareSwitch"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:saveEnabled="false"
+        android:textColor="?attr/app_text_primary"
+        android:textSize="16sp"
+        android:textStyle="bold"
+        app:switchPadding="12dp" />
+    <LinearLayout
+        android:id="@+id/compareNotice"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone">
+        <ProgressBar
+            android:id="@+id/compareSpinner"
+            style="?android:attr/progressBarStyleSmall"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_marginEnd="8dp" />
+        <TextView
+            android:id="@+id/compareMessage"
+            style="@style/ReviewText"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:accessibilityLiveRegion="polite"
+            android:textColor="?attr/app_text_primary" />
+    </LinearLayout>
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/retryCompare"
+        style="@style/ReviewAction"
+        android:text="@string/weekly_compare_retry"
+        android:visibility="gone" />
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/compareTotals"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:visibility="gone"
+        app:cardBackgroundColor="?attr/app_card"
+        app:cardCornerRadius="16dp"
+        app:cardElevation="0dp"
+        app:strokeColor="?attr/app_border"
+        app:strokeWidth="1dp">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:baselineAligned="false"
+            android:layoutDirection="ltr"
+            android:orientation="horizontal"
+            android:paddingVertical="12dp">
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:paddingHorizontal="12dp">
+                <TextView android:id="@+id/ownerLabel" style="@style/WeeklyPerson" />
+                <TextView android:id="@+id/ownerTotal" style="@style/ReviewText" />
+            </LinearLayout>
+            <View
+                android:layout_width="1dp"
+                android:layout_height="match_parent"
+                android:background="?attr/app_border" />
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:paddingHorizontal="12dp">
+                <TextView android:id="@+id/rivalLabel" style="@style/WeeklyPerson" />
+                <TextView android:id="@+id/rivalTotal" style="@style/ReviewText" />
+            </LinearLayout>
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+</LinearLayout>

@@ -47,14 +47,23 @@
             <TextView android:id="@+id/scope" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:layout_marginTop="6dp"
                 android:textColor="?attr/app_text_secondary" />
+            <include android:id="@+id/comparison" layout="@layout/weekly_comparison" />
             <TextView android:id="@+id/range" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:layout_marginTop="20dp"
                 android:textSize="16sp" android:textStyle="bold" android:textColor="?attr/app_text_primary" />
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:text="@string/progress_week_hint" android:textColor="?attr/app_text_secondary" />
-            <LinearLayout android:id="@+id/weeks" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:layout_marginVertical="12dp"
-                android:orientation="horizontal" />
+            <HorizontalScrollView
+                android:id="@+id/weekViewport"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginVertical="12dp"
+                android:layoutDirection="ltr"
+                android:fillViewport="true">
+                <LinearLayout android:id="@+id/weeks" android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" android:baselineAligned="false"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
             <TextView android:id="@+id/legend" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:textColor="?attr/app_text_primary" />
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -66,6 +75,11 @@
                     android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
                     android:text="@string/progress_newer" />
             </LinearLayout>
+            <TextView android:id="@+id/weekCoverage" style="@style/ReviewText"
+                android:visibility="gone" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/sharedWeek" style="@style/ReviewAction"
+                android:visibility="gone" android:text="@string/weekly_shared" />
             <Button android:id="@+id/lastActive" style="?attr/borderlessButtonStyle"
                 android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:text="@string/progress_last_active" />
@@ -86,6 +100,17 @@
         <TextView android:id="@+id/weekTitle" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:textSize="20sp"
             android:textStyle="bold" android:textColor="?attr/app_text_primary" />
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/people"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:visibility="gone" android:saveEnabled="false"
+            app:singleSelection="true" app:selectionRequired="true"
+            app:chipSpacingHorizontal="8dp" app:chipSpacingVertical="0dp">
+            <com.google.android.material.chip.Chip
+                android:id="@+id/ownerProblems" style="@style/WeeklyChoice" />
+            <com.google.android.material.chip.Chip
+                android:id="@+id/rivalProblems" style="@style/WeeklyChoice" />
+        </com.google.android.material.chip.ChipGroup>
         <TextView android:id="@+id/weekSummary" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:layout_marginBottom="8dp"
             android:textColor="?attr/app_text_secondary" />
