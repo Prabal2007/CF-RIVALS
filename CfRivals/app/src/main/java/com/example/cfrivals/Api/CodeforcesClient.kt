@@ -1,6 +1,7 @@
 package com.example.cfrivals.Api
 
 import com.example.cfrivals.Models.Contest
+import com.example.cfrivals.Models.RatingChange
 import com.example.cfrivals.Models.Submission
 import java.io.IOException
 import kotlin.time.TimeMark
@@ -30,6 +31,16 @@ class CodeforcesClient(
     }
 
     suspend fun getUsers(handles: String) = paced { api.getUsers(handles) }
+
+    suspend fun getRatingChanges(handle: String): List<RatingChange> {
+        val response = paced { api.getRatingChanges(handle) }
+        val body = response.body()
+        val changes = body?.result
+        if (!response.isSuccessful || body?.status != "OK" || changes == null) {
+            throw IOException("Could not load rating history for $handle.")
+        }
+        return changes
+    }
 
     suspend fun getFinishedContestIds(): Set<Int> =
         getRegularContests().filter { it.phase == "FINISHED" }.mapTo(mutableSetOf()) { it.id }

@@ -9,6 +9,8 @@
         android:layout_height="wrap_content"
         android:background="?attr/app_card"
         app:tabMode="auto"
+        app:tabPaddingStart="10dp"
+        app:tabPaddingEnd="10dp"
         app:tabTextColor="?attr/app_text_secondary"
         app:tabSelectedTextColor="?attr/neon_accent"
         app:tabIndicatorColor="?attr/neon_accent">
@@ -21,7 +23,11 @@
         <com.google.android.material.tabs.TabItem
             android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="@string/saved_tab" />
+        <com.google.android.material.tabs.TabItem
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/rating_tab" />
     </com.google.android.material.tabs.TabLayout>
+    <include android:id="@+id/ratingsPanel" layout="@layout/rating_history" />
     <LinearLayout android:id="@+id/loadStatus"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="horizontal" android:gravity="center_vertical"

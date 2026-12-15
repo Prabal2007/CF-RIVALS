@@ -17,6 +17,7 @@ import com.example.cfrivals.Adapter.ProblemAdapter
 import com.example.cfrivals.Models.ChartWeek
 import com.example.cfrivals.Models.PracticeProfile
 import com.example.cfrivals.Models.ProgressLoad
+import com.example.cfrivals.Models.RatingViewModel
 import com.example.cfrivals.Models.RetryQueue
 import com.example.cfrivals.Models.WeeklyPage
 import com.example.cfrivals.Models.WeeklyProgress.Companion.DAY
@@ -35,7 +36,9 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
     private val model: WeeklyProgressViewModel by activityViewModels()
     private var pageEnd: Long? = null
     private var selected: Long? = null
-    private enum class Section { WEEKLY, CONTESTS, SAVED }
+    private enum class Section { WEEKLY, CONTESTS, SAVED, RATINGS }
+    private val ratingsModel: RatingViewModel by activityViewModels()
+    private var ratingsPanel: RatingHistoryPanel? = null
     private var section = Section.WEEKLY
     private var savedPanel: SavedRetriesPanel? = null
     private var reviewPanel: ContestReviewPanel? = null
@@ -50,6 +53,10 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
         selected = savedInstanceState?.takeIf { it.containsKey("selected") }?.getLong("selected")
         section = Section.entries.getOrNull(savedInstanceState?.getInt("section") ?: 0) ?: Section.WEEKLY
         fun select(target: Section) = b.progressTabs.getTabAt(target.ordinal)?.select()
+        val ratings = RatingHistoryPanel(b.ratingsPanel, profile, savedInstanceState,
+            request = { compare, refresh -> ratingsModel.load(profile, compare, refresh) },
+            weekly = { select(Section.WEEKLY) })
+        ratingsPanel = ratings
         fun refresh() = model.load(profile, refresh = true)
         val queue = RetryQueue(requireContext(), profile)
         val saved = SavedRetriesPanel(b.savedPanel, profile, queue, savedInstanceState,
@@ -212,7 +219,9 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
         fun render(state: ProgressLoad) {
             val reviewing = section == Section.CONTESTS
             val showingSaved = section == Section.SAVED
-            b.loadStatus.isVisible = state.loading || state.failed
+            val showingRatings = section == Section.RATINGS
+            b.ratingsPanel.root.isVisible = showingRatings
+            b.loadStatus.isVisible = !showingRatings && (state.loading || state.failed)
             b.spinner.isVisible = state.loading
             b.refresh.isEnabled = !state.loading
             b.retry.isVisible = state.failed
@@ -246,6 +255,7 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
             override fun onTabSelected(tab: TabLayout.Tab) {
                 section = Section.entries[tab.position]
                 model.state.value?.let { render(it) }
+                if (section == Section.RATINGS) ratings.enter()
             }
             override fun onTabUnselected(tab: TabLayout.Tab) = Unit
             override fun onTabReselected(tab: TabLayout.Tab) = Unit
@@ -255,6 +265,10 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
             model.compare(profile, true)
         }
         model.state.observe(viewLifecycleOwner) { render(it) }
+        if (section == Section.RATINGS) ratings.enter()
+        ratingsModel.state.observe(viewLifecycleOwner) {
+            if (section == Section.RATINGS) ratings.render(it)
+        }
     }
 
     private fun dateRange(start: Long, end: Long) =
@@ -271,9 +285,11 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
         outState.putBoolean("comparing", model.state.value?.comparison?.enabled == true)
         savedPanel?.saveState(outState)
         reviewPanel?.saveState(outState)
+        ratingsPanel?.saveState(outState)
     }
 
     override fun onDestroyView() {
+        ratingsPanel = null
         savedPanel?.close()
         savedPanel = null
         reviewPanel?.close()

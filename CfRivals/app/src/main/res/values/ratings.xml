@@ -1,0 +1,35 @@
+<resources>
+    <color name="rating_owner">#2056C9</color>
+    <color name="rating_rival">#7B37A8</color>
+    <string name="rating_tab">Rating</string>
+    <string name="rating_heading">Rating history</string>
+    <string name="rating_demo">Offline demo · Sample rated rounds</string>
+    <string name="rating_source">Official Codeforces ratings · UTC</string>
+    <string name="rating_compare">Compare with %1$s</string>
+    <string name="rating_loading">Checking rated contests for %1$s…</string>
+    <string name="rating_failed">Could not load ratings for %1$s.</string>
+    <string name="rating_stale">Refresh failed for %1$s. Showing the last verified history.</string>
+    <string name="rating_unrated">%1$s has no official rating changes yet. You can still track practice in Weekly.</string>
+    <string name="rating_go_weekly">View weekly practice</string>
+    <string name="rating_refresh">Refresh ratings</string>
+    <string name="rating_retry">Retry ratings</string>
+    <string name="rating_summary">%1$s\u00A0%2$s ·\u00A0Latest\u00A0%3$d ·\u00A0Peak\u00A0%4$d</string>
+    <string name="rating_description">Post-contest ratings over time. %1$s. Choose a round below for details.</string>
+    <string name="rating_hint">Tap a point or choose a rated round below.</string>
+    <string name="rating_pair_hint">Only rated rounds are shown. Each handle has its own dates. Tap a point or choose a round below.</string>
+    <string name="rating_fallback">Some contest dates are missing. Those points use the rating update time.</string>
+    <string name="rating_when">%1$s UTC</string>
+    <string name="rating_updated">Rating updated %1$s UTC · Round date unavailable</string>
+    <string name="rating_participant">%1$s · Rank %2$d</string>
+    <string name="rating_value">%1$d → %2$d (%3$s)</string>
+    <string name="rating_flat">no change</string>
+    <string name="rating_list">Rated rounds</string>
+    <string name="rating_page">%1$d–%2$d of %3$d · Latest first</string>
+    <string name="rating_older">Earlier rounds</string>
+    <string name="rating_newer">Newer rounds</string>
+    <string name="rating_item">%1$s · %2$d (%3$s)</string>
+    <style name="RatingLabel" parent="ReviewText">
+        <item name="android:textSize">15sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+</resources>

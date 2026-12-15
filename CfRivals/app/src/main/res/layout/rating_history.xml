@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:visibility="gone">
+    <LinearLayout
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="16dp">
+        <TextView android:id="@+id/ratingHeading" style="@style/ReviewTitle"
+            android:layout_marginTop="0dp" android:text="@string/rating_heading" android:textSize="26sp" />
+        <TextView android:id="@+id/ratingSource" style="@style/ReviewText" />
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/ratingCompare"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:minHeight="48dp"
+            android:textColor="?attr/app_text_primary" android:textSize="16sp"
+            android:textStyle="bold" android:saveEnabled="false" app:switchPadding="12dp" />
+        <LinearLayout android:id="@+id/ratingNotice"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical">
+            <ProgressBar android:id="@+id/ratingSpinner" style="?android:attr/progressBarStyleSmall"
+                android:layout_width="24dp" android:layout_height="24dp" android:layout_marginEnd="10dp" />
+            <TextView android:id="@+id/ratingStatus" style="@style/ReviewText"
+                android:layout_width="0dp" android:layout_weight="1"
+                android:textColor="?attr/app_text_primary" android:accessibilityLiveRegion="polite" />
+        </LinearLayout>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/ratingWeekly" style="@style/ReviewAction" android:text="@string/rating_go_weekly" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/ratingRefresh" style="@style/ReviewAction" android:text="@string/rating_refresh" />
+        <LinearLayout android:id="@+id/ratingContent"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:visibility="gone">
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="8dp" app:cardBackgroundColor="?attr/app_card"
+                app:cardCornerRadius="16dp" app:strokeColor="?attr/app_border"
+                app:strokeWidth="1dp" app:cardElevation="0dp">
+                <LinearLayout
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="vertical" android:padding="12dp">
+                    <TextView android:id="@+id/ratingOwner" style="@style/RatingLabel"
+                        android:breakStrategy="balanced" android:textColor="@color/rating_owner" />
+                    <TextView android:id="@+id/ratingRival" style="@style/RatingLabel"
+                        android:breakStrategy="balanced" android:textColor="@color/rating_rival" />
+                    <com.example.cfrivals.Fragments.RatingChart
+                        android:id="@+id/ratingChart" android:layout_marginTop="8dp"
+                        android:layout_width="match_parent" android:layout_height="210dp" />
+                    <TextView android:id="@+id/ratingHint" style="@style/ReviewText" />
+                    <TextView android:id="@+id/ratingFallback" style="@style/ReviewText"
+                        android:text="@string/rating_fallback" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/ratingDetail"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="12dp" app:cardBackgroundColor="?attr/app_card"
+                app:cardCornerRadius="16dp" app:strokeColor="?attr/app_border"
+                app:strokeWidth="1dp" app:cardElevation="0dp"
+                android:focusable="true" android:accessibilityLiveRegion="polite">
+                <LinearLayout
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="vertical" android:padding="16dp"
+                    android:importantForAccessibility="noHideDescendants">
+                    <TextView android:id="@+id/ratingParticipant" style="@style/RatingLabel"
+                        android:layout_marginTop="0dp" />
+                    <TextView android:id="@+id/ratingChange" style="@style/ReviewTitle"
+                        android:textSize="23sp" />
+                    <TextView android:id="@+id/ratingContest" style="@style/ReviewTitle" />
+                    <TextView android:id="@+id/ratingDate" style="@style/ReviewText" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+            <TextView android:id="@+id/ratingListHeading" style="@style/ReviewTitle"
+                android:layout_marginTop="20dp" android:text="@string/rating_list" />
+            <TextView android:id="@+id/ratingPage" style="@style/ReviewText" />
+            <LinearLayout android:id="@+id/ratingItems"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="horizontal" android:layout_marginTop="6dp">
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/ratingOlder" style="@style/ReviewAction"
+                    android:layout_width="0dp" android:layout_weight="1" android:text="@string/rating_older" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/ratingNewer" style="@style/ReviewAction"
+                    android:layout_width="0dp" android:layout_weight="1" android:text="@string/rating_newer" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

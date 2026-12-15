@@ -7,10 +7,13 @@ import com.example.cfrivals.Models.BattleLogCalculator
 import com.example.cfrivals.Models.Contest
 import com.example.cfrivals.Models.CFResponse
 import com.example.cfrivals.Models.Problem
+import com.example.cfrivals.Models.RatingChange
 import com.example.cfrivals.Models.Submission
 import com.example.cfrivals.Models.User
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -28,11 +31,14 @@ class CodeforcesClientTest {
     private fun client(
         pageSize: Int,
         contests: List<Contest>? = null,
+        ratings: (String) -> Response<CFResponse<RatingChange>> = { error("Unexpected ratings request") },
         page: (from: Int, count: Int) -> Response<CFResponse<Submission>>
     ): CodeforcesClient {
         val api = object : CodeforcesApi {
             override suspend fun getUsers(handles: String): Response<CFResponse<User>> =
                 error("This test only reads submissions")
+
+            override suspend fun getRatingChanges(handle: String) = ratings(handle)
 
             override suspend fun getContests(gym: Boolean): Response<CFResponse<Contest>> {
                 check(!gym)
@@ -43,6 +49,37 @@ class CodeforcesClientTest {
                 page(from, count)
         }
         return CodeforcesClient(api, minIntervalMillis = 0, pageSize = pageSize)
+    }
+
+    @Test
+    fun ratingsUseASingleHandleAndPreserveAnExplicitlyUnratedResponse() = runBlocking {
+        val row = RatingChange(1, "First", "Ada", 7, 700L, 0, 1100)
+        val requests = mutableListOf<String>()
+        val source = client(10, ratings = { handle ->
+            requests.add(handle)
+            Response.success(CFResponse("OK", if (handle == "Ada") listOf(row) else emptyList()))
+        }) { _, _ -> error("A rating request does not need submission history") }
+        assertEquals(listOf(row), source.getRatingChanges("Ada"))
+        assertTrue(source.getRatingChanges("Lin").isEmpty())
+        assertEquals(listOf("Ada", "Lin"), requests)
+    }
+
+    @Test
+    fun failedOrIncompleteRatingResponsesAreNeverUnrated() {
+        val source = client(10, ratings = {
+            when (it) {
+                "http" -> Response.error(503, "Busy".toResponseBody())
+                "missing" -> Response.success(CFResponse("OK", null))
+                "cancelled" -> throw CancellationException()
+                else -> Response.success(CFResponse("FAILED", emptyList()))
+            }
+        }) { _, _ -> error("Unexpected submissions") }
+        for (handle in listOf("http", "missing", "failed")) {
+            assertThrows(IOException::class.java) { runBlocking { source.getRatingChanges(handle) } }
+        }
+        assertThrows(CancellationException::class.java) {
+            runBlocking { source.getRatingChanges("cancelled") }
+        }
     }
 
     @Test
