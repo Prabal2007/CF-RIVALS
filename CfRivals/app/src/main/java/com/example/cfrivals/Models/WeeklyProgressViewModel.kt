@@ -19,7 +19,8 @@ data class ComparisonLoad(
     val loading: Boolean = false,
     val failed: Boolean = false,
     val weekly: WeeklyProgress? = null,
-    val topics: TopicHistory? = null
+    val topics: TopicHistory? = null,
+    val review: ContestReview? = null
 )
 
 data class ProgressLoad(

@@ -1,0 +1,21 @@
+<resources>
+    <string name="shared_switch">Compare rounds with %1$s</string>
+    <string name="shared_loading">Checking both entries and official ranks…</string>
+    <string name="shared_failed">Could not verify both results. Your individual review is still available.</string>
+    <string name="shared_missing">No comparable rounds found. Both students need a published rank and verified individual submissions in the same finished contest.</string>
+    <string name="shared_unrated">A rating history is empty. Only rounds with published results for both students can be compared.</string>
+    <string name="shared_status">Shared rounds · %1$d\nOnly verified individual entries with published results are included.</string>
+    <string name="shared_rank">%1$s · Rank %2$d · %3$s rating</string>
+    <string name="shared_solved">In round · %1$d of %2$d tried · %3$s</string>
+    <string name="shared_no_solve">In round · 0 of %1$d tried</string>
+    <string name="shared_elapsed">First solve · %1$dm %2$ds from start</string>
+    <string name="shared_upsolved">Solved in 7 days · %1$d of %2$d open at finish</string>
+    <string name="shared_pending">Follow-up in progress</string>
+    <string name="shared_unknown">Only confirmed practice solves shown</string>
+    <string name="shared_tasks">%1$s · %2$s</string>
+    <string name="shared_pick">View %1$s’s problems</string>
+    <string name="shared_viewing">Showing %1$s’s problems</string>
+    <string name="shared_readonly">Viewing %1$s’s attempts. You can save retries from your own timeline.</string>
+    <string name="shared_mine">%1$s’s attempts</string>
+    <string name="shared_choose">Choose shared round</string>
+</resources>

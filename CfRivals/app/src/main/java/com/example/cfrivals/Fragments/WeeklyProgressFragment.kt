@@ -63,11 +63,25 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
         val saved = SavedRetriesPanel(b.savedPanel, profile, queue, savedInstanceState,
             browse = { select(Section.CONTESTS) }, refresh = ::refresh)
         savedPanel = saved
+        fun loadStandings(refresh: Boolean = false) {
+            if (profile.isPair && model.state.value?.comparison?.enabled == true) {
+                ratingsModel.load(profile, compare = true, refresh = refresh)
+            }
+        }
         val review = ContestReviewPanel(b.roundReview, profile, savedInstanceState, queue,
             viewSaved = { contestId, index ->
                 saved.reveal(contestId, index)
                 select(Section.SAVED)
-            }, refresh = ::refresh)
+            },
+            compare = { enabled, retry ->
+                viewingRival = false
+                model.compare(profile, enabled, retry)
+                if (enabled) loadStandings(retry)
+            },
+            refresh = {
+                refresh()
+                loadStandings(refresh = true)
+            })
         reviewPanel = review
         val ownerName = if (profile.demo) getString(R.string.weekly_sample_owner) else profile.handle.orEmpty()
         val rivalName = if (profile.demo) getString(R.string.weekly_sample_rival) else profile.rival.orEmpty()
@@ -256,12 +270,18 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
                 b.overview.isVisible = false
                 b.detail.isVisible = false
                 if (showingSaved) saved.render(state.loading, state.failed)
-                if (reviewing && data != null) review.render(data.review, state.loading, data.checkedAt)
+                if (reviewing && data != null) {
+                    review.render(data.review, state.loading, data.checkedAt, state.comparison,
+                        ratingsModel.state.value, state.failed)
+                }
             } else {
                 draw(state)
             }
         }
-        b.retry.setOnClickListener { refresh() }
+        b.retry.setOnClickListener {
+            refresh()
+            if (section == Section.CONTESTS) loadStandings(refresh = true)
+        }
         b.refresh.setOnClickListener { refresh() }
         select(section)
         b.progressTabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
@@ -269,6 +289,7 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
                 section = Section.entries[tab.position]
                 model.state.value?.let { render(it) }
                 if (section == Section.RATINGS) ratings.enter()
+                if (section == Section.CONTESTS) loadStandings()
             }
             override fun onTabUnselected(tab: TabLayout.Tab) = Unit
             override fun onTabReselected(tab: TabLayout.Tab) = Unit
@@ -279,8 +300,12 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
         }
         model.state.observe(viewLifecycleOwner) { render(it) }
         if (section == Section.RATINGS) ratings.enter()
+        if (section == Section.CONTESTS) loadStandings()
         ratingsModel.state.observe(viewLifecycleOwner) {
             if (section == Section.RATINGS) ratings.render(it)
+            if (section == Section.CONTESTS && model.state.value?.comparison?.enabled == true) {
+                model.state.value?.let { state -> render(state) }
+            }
         }
     }
 

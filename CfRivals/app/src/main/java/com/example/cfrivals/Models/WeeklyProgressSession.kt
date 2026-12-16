@@ -123,7 +123,8 @@ internal class WeeklyProgressSession(
                 ComparisonLoad(
                     enabled = true,
                     weekly = weeklyRivalDemo(snapshot.checkedAt),
-                    topics = topicDemo(snapshot.checkedAt, rival = true)
+                    topics = topicDemo(snapshot.checkedAt, rival = true),
+                    review = contestRivalDemo(snapshot.checkedAt)
                 )
             )
             return
@@ -140,7 +141,8 @@ internal class WeeklyProgressSession(
                     ComparisonLoad(
                         enabled = true,
                         weekly = WeeklyProgress.fromCatalog(handle, submissions, rounds, snapshot.checkedAt, clock()),
-                        topics = topics(handle, submissions, rounds, snapshot.checkedAt)
+                        topics = topics(handle, submissions, rounds, snapshot.checkedAt),
+                        review = rivalReview(handle, submissions, rounds, snapshot.checkedAt)
                     )
                 }
                 ensureActive()
@@ -157,6 +159,20 @@ internal class WeeklyProgressSession(
     private fun showRival(comparison: ComparisonLoad) {
         cachedRival = comparison
         state = state.copy(comparison = comparison)
+    }
+
+    private fun rivalReview(
+        handle: String, submissions: List<Submission>, rounds: List<Contest>, cutoff: Long
+    ): ContestReview = try {
+        // A rival may be fetched days later. New practice solves must neither change
+        // the older comparison nor appear as conflicting evidence in that snapshot.
+        val observed = submissions.filter { it.creationTimeSeconds <= cutoff }
+        ContestReview.from(handle, observed, rounds, cutoff)
+    } catch (cancel: CancellationException) {
+        throw cancel
+    } catch (_: RuntimeException) {
+        // An unreadable round is not evidence that the rival did not participate.
+        ContestReview(emptyList(), incomplete = true)
     }
 
     private fun topics(

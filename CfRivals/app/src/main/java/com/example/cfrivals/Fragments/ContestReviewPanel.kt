@@ -9,12 +9,15 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
+import com.example.cfrivals.Models.ComparisonLoad
 import com.example.cfrivals.Models.ContestReview
 import com.example.cfrivals.Models.PracticeProfile
+import com.example.cfrivals.Models.RatingScreen
 import com.example.cfrivals.Models.RetryQueue
 import com.example.cfrivals.Models.ReviewOutcome
 import com.example.cfrivals.Models.ReviewedProblem
 import com.example.cfrivals.Models.ReviewedRound
+import com.example.cfrivals.Models.SharedContest
 import com.example.cfrivals.Models.Submission
 import com.example.cfrivals.R
 import com.example.cfrivals.databinding.ContestReviewBinding
@@ -33,6 +36,7 @@ internal class ContestReviewPanel(
     savedState: Bundle?,
     private val queue: RetryQueue = RetryQueue(binding.root.context, profile),
     private val viewSaved: (Int, String) -> Unit = { _, _ -> },
+    compare: (Boolean, Boolean) -> Unit = { _, _ -> },
     refresh: () -> Unit
 ) {
     private val context = binding.root.context
@@ -44,10 +48,14 @@ internal class ContestReviewPanel(
         timeZone = android.icu.util.TimeZone.getTimeZone("UTC")
     }
     private var roundId = savedState?.getInt("reviewRound")
+    private var soloId = savedState?.takeIf { it.containsKey("soloRound") }?.getInt("soloRound")
+    private var sharedId = savedState?.takeIf { it.containsKey("sharedRound") }?.getInt("sharedRound")
+    private var viewingRival = savedState?.getBoolean("reviewRival") == true
+    private val shared = SharedContestPanel(binding, profile, compare)
+    private var pairs = emptyMap<Int, SharedContest>()
     private var filter = Filter.entries.firstOrNull { it.name == savedState?.getString("reviewFilter") } ?: Filter.ALL
     private val expanded = savedState?.getStringArrayList("reviewExpanded").orEmpty().toMutableSet()
     private var picker: AlertDialog? = null
-    private var displayed: ContestReview? = null
     private var savedKeys = emptySet<Pair<Int, String>>()
     private var checkedAt = 0L
 
@@ -60,20 +68,25 @@ internal class ContestReviewPanel(
         binding.refreshReview.setOnClickListener { refresh() }
     }
 
-    fun render(review: ContestReview, loading: Boolean, checkedAt: Long = 0L) {
+    fun render(
+        review: ContestReview, loading: Boolean, checkedAt: Long = 0L,
+        comparison: ComparisonLoad = ComparisonLoad(), ratings: RatingScreen? = null,
+        failed: Boolean = false
+    ) {
         binding.refreshReview.isEnabled = !loading
         this.checkedAt = checkedAt
-        val keys = queue.read().mapTo(mutableSetOf()) { it.contestId to it.index }
-        if (displayed === review && savedKeys == keys) return
-        savedKeys = keys
+        savedKeys = queue.read().mapTo(mutableSetOf()) { it.contestId to it.index }
         picker?.dismiss()
-        displayed = review
-        binding.coverage.isVisible = review.incomplete
+        val matches = shared.matches(review, comparison, ratings, loading, failed)
+        pairs = matches.associateBy { it.owner.round.id }
+        val rounds = if (matches.isEmpty()) review.rounds else matches.map { it.owner.round }
+        val desired = if (matches.isEmpty()) soloId ?: roundId else sharedId ?: roundId
+        binding.coverage.isVisible = review.incomplete || (comparison.enabled && comparison.review?.incomplete == true)
         binding.noRounds.isVisible = review.rounds.isEmpty() && !review.incomplete
         binding.roundContent.isVisible = review.rounds.isNotEmpty()
-        val round = review.rounds.find { it.id == roundId } ?: review.rounds.firstOrNull() ?: return
-        binding.chooseRound.isVisible = review.rounds.size > 1
-        binding.chooseRound.setOnClickListener { chooseRound(review.rounds) }
+        val round = rounds.find { it.id == desired } ?: rounds.firstOrNull() ?: return
+        binding.chooseRound.isVisible = rounds.size > 1
+        binding.chooseRound.setOnClickListener { chooseRound(rounds) }
         showRound(round)
     }
 
@@ -91,12 +104,27 @@ internal class ContestReviewPanel(
             .show()
     }
 
-    private fun showRound(round: ReviewedRound) {
-        if (round.id != roundId) {
+    private fun showRound(owner: ReviewedRound, rival: Boolean = viewingRival) {
+        val pair = pairs[owner.id]
+        val nextRival = rival && pair != null
+        if (owner.id != roundId || nextRival != viewingRival) {
             filter = Filter.ALL
             expanded.clear()
         }
+        viewingRival = nextRival
+        if (pair == null) soloId = owner.id else sharedId = owner.id
+        val round = if (nextRival) requireNotNull(pair).rival.round else owner
         roundId = round.id
+        shared.draw(pair, nextRival) { side ->
+            showRound(owner, side)
+            binding.root.post {
+                val rect = android.graphics.Rect()
+                binding.sharedTimeline.getDrawingRect(rect)
+                binding.root.offsetDescendantRectToMyCoords(binding.sharedTimeline, rect)
+                binding.root.scrollTo(0, rect.top)
+                binding.sharedTimeline.requestFocus()
+            }
+        }
         binding.roundName.text = round.name
         binding.roundDate.text = dateRange(round)
         binding.followUp.text = followUp(round)
@@ -184,7 +212,7 @@ internal class ContestReviewPanel(
             item.openProblem.contentDescription = context.getString(R.string.review_action_label, item.openProblem.text, title)
             item.openProblem.setOnClickListener { context.openCodeforcesProblem(round.id, problem.index) }
             val key = round.id to problem.index
-            if (task.outcome == ReviewOutcome.OPEN || key in savedKeys) {
+            if (!viewingRival && (task.outcome == ReviewOutcome.OPEN || key in savedKeys)) {
                 item.saveRetry.isVisible = true
                 fun updateAction() {
                     val saved = key in savedKeys
@@ -243,6 +271,9 @@ internal class ContestReviewPanel(
 
     fun saveState(out: Bundle) {
         roundId?.let { out.putInt("reviewRound", it) }
+        soloId?.let { out.putInt("soloRound", it) }
+        sharedId?.let { out.putInt("sharedRound", it) }
+        out.putBoolean("reviewRival", viewingRival)
         out.putString("reviewFilter", filter.name)
         out.putStringArrayList("reviewExpanded", ArrayList(expanded))
     }

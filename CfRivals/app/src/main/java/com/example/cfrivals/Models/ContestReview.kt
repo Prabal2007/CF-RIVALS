@@ -33,6 +33,14 @@ data class ContestReview(val rounds: List<ReviewedRound>, val incomplete: Boolea
             var incomplete = submissions.any {
                 it.author?.participantType.isNullOrBlank() || it.author?.members.isNullOrEmpty()
             }
+            // Overlapping pages may repeat an ID. If the records disagree, do not
+            // let arrival order decide whether the task is solved or safe to retry.
+            val seen = mutableMapOf<Long, Submission>()
+            val conflicting = mutableSetOf<Long>()
+            for (submission in submissions) {
+                val earlier = seen.putIfAbsent(submission.id, submission)
+                if (earlier != null && earlier != submission) conflicting.add(submission.id)
+            }
             for ((id, history) in submissions.groupBy { it.problem.contestId }) {
                 if (history.none { it.isContestant(handle) }) continue
                 val contest = byId[id]
@@ -55,7 +63,7 @@ data class ContestReview(val rounds: List<ReviewedRound>, val incomplete: Boolea
                         incomplete = true
                         continue
                     }
-                    val review = reviewProblem(handle, attempts, start, end, now)
+                    val review = reviewProblem(handle, attempts, start, end, now, conflicting)
                     if (review == null) incomplete = true else problems.add(review)
                 }
                 if (problems.isEmpty()) continue
@@ -75,7 +83,7 @@ data class ContestReview(val rounds: List<ReviewedRound>, val incomplete: Boolea
 private fun Submission.isContestant(handle: String) =
     author?.participantType == "CONTESTANT" && author.isIndividualAttemptBy(handle)
 
-private val finalFailures = setOf(
+internal val finalReviewFailures = setOf(
     "WRONG_ANSWER", "TIME_LIMIT_EXCEEDED", "MEMORY_LIMIT_EXCEEDED", "RUNTIME_ERROR",
     "COMPILATION_ERROR", "OUTPUT_LIMIT_EXCEEDED", "PRESENTATION_ERROR", "IDLENESS_LIMIT_EXCEEDED",
     "CHALLENGED"
@@ -86,7 +94,8 @@ private fun reviewProblem(
     attempts: List<Submission>,
     start: Long,
     end: Long,
-    now: Long
+    now: Long,
+    conflicting: Set<Long>
 ): ReviewedProblem? {
     val events = mutableListOf<Submission>()
     var firstInRound: Submission? = null
@@ -95,13 +104,14 @@ private fun reviewProblem(
     var uncertainPractice = false
     var uncertainWeek = false
     val order = compareBy<Submission> { it.creationTimeSeconds }.thenBy { it.id }
-    for (entry in attempts.distinctBy { it.id }.sortedWith(order)) {
+    for (raw in attempts.distinctBy { it.id }.sortedWith(order)) {
+        val entry = if (raw.id in conflicting) raw.copy(verdict = null) else raw
         val at = entry.creationTimeSeconds
         val official = entry.isContestant(handle)
         val practice = entry.author?.participantType == "PRACTICE" && entry.author.isIndividualAttemptBy(handle)
         val inRound = official && at in start until end
         val after = practice && at in end..now
-        val failed = entry.testset == "TESTS" && entry.verdict in finalFailures
+        val failed = entry.testset == "TESTS" && entry.verdict in finalReviewFailures
         if (entry.contestId != entry.problem.contestId || (!inRound && !after)) {
             // Other modes never establish a solve here. Conflicting acceptances still make a retry unsafe.
             if (official || entry.verdict == "OK" || (practice && !failed)) {

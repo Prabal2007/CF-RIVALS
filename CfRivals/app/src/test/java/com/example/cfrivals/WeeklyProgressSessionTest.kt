@@ -14,7 +14,8 @@ class WeeklyProgressSessionTest {
     private val monday = 1_704_067_200L
     private val week = WeeklyProgress.WEEK
     private val pair = PracticeProfile("Ada", "Lin")
-    private val rounds = listOf(Contest(4, "FINISHED"), Contest(5, "CODING"))
+    private val start = monday - week
+    private val rounds = listOf(Contest(4, "FINISHED", "Shared round", start, 7200), Contest(5, "CODING"))
     private val reads = mutableListOf<String>()
     private val reconciled = mutableListOf<String?>()
     private val scope = CoroutineScope(Dispatchers.Unconfined)
@@ -37,7 +38,79 @@ class WeeklyProgressSessionTest {
         SubmissionParty("PRACTICE", listOf(PartyMember(handle)), null), time, "TESTS", 4
     )
 
+    private fun official(handle: String, time: Long, letter: String) = ac(handle, time, letter).copy(
+        author = SubmissionParty("CONTESTANT", listOf(PartyMember(handle)), null)
+    )
+
     @After fun release() = scope.cancel()
+
+    @Test fun contestReviewUsesTheOwnersCutoffAndReusesTheSharedComparison() {
+        respond = { handle ->
+            if (handle == "Ada") listOf(official(handle, start + 100, "A"))
+            else listOf(
+                official(handle, start + 300, "A"),
+                official(handle, start + 600, "B").copy(verdict = "WRONG_ANSWER"),
+                official(handle, start + 900, "C").copy(verdict = "WRONG_ANSWER"),
+                ac(handle, monday, "B"),
+                ac(handle, monday + 1, "C")
+            )
+        }
+        session.load(pair)
+        val owner = state.snapshot!!.review
+        assertNull(state.comparison.review)
+        now += week
+        session.compare(pair, true)
+        val rival = requireNotNull(state.comparison.review)
+        val round = rival.rounds.single()
+        assertFalse(round.followUpComplete)
+        assertEquals(listOf("A", "B", "C"), round.problems.map { it.problem.index })
+        assertEquals(monday, round.problems[1].firstAfter!!.creationTimeSeconds)
+        assertEquals(true, round.problems[1].withinSevenDays)
+        val pending = round.problems[2]
+        assertEquals(ReviewOutcome.OPEN, pending.outcome)
+        assertEquals(1, pending.events.size)
+        assertNull(pending.withinSevenDays)
+        session.compare(pair, false)
+        assertNull(state.comparison.review)
+        session.compare(pair, true)
+        assertSame(rival, state.comparison.review)
+        assertSame(owner, state.snapshot!!.review)
+        assertEquals(listOf("Ada", "Lin"), reads)
+        assertEquals(1, catalogs)
+        assertEquals(listOf("Ada"), reconciled)
+
+        session.load(pair, refresh = true)
+        val updated = state.comparison.review!!.rounds.single()
+        assertTrue(updated.followUpComplete)
+        assertEquals(ReviewOutcome.LATER, updated.problems[2].outcome)
+        assertEquals(monday + 1, updated.problems[2].firstAfter!!.creationTimeSeconds)
+        assertEquals(listOf("Ada", "Lin", "Ada", "Lin"), reads)
+        assertEquals(2, catalogs)
+        assertEquals(listOf("Ada", "Ada"), reconciled)
+    }
+
+    @Test fun changingRivalClearsTheRoundAndMissingCatalogEvidenceIsNotAnEmptyHistory() {
+        respond = { listOf(official(it, start + 300, "A")) }
+        session.load(pair)
+        session.compare(pair, true)
+        val owner = state.snapshot!!.review
+        assertEquals(4, state.comparison.review!!.rounds.single().id)
+        val other = pair.copy(rival = "Bo")
+        session.load(other)
+        assertNull(state.comparison.review)
+        respond = {
+            listOf(official(it, start + 300, "A").copy(contestId = 6, problem = Problem(6, "A", "A", 900)))
+        }
+        session.compare(other, true)
+        assertTrue(state.comparison.review!!.rounds.isEmpty())
+        assertTrue(state.comparison.review!!.incomplete)
+        assertSame(owner, state.snapshot!!.review)
+        respond = { emptyList() }
+        session.compare(other, true, refresh = true)
+        assertTrue(state.comparison.review!!.rounds.isEmpty())
+        assertFalse(state.comparison.review!!.incomplete)
+        assertEquals(listOf("Ada"), reconciled)
+    }
 
     @Test fun topicsShareTheWeeklyReadsAndUseTheOwnersCutoffAcrossAWeekBoundary() {
         fun tagged(handle: String, time: Long, letter: String) = ac(handle, time, letter).copy(
@@ -128,6 +201,7 @@ class WeeklyProgressSessionTest {
         assertSame(previous.snapshot, state.snapshot)
         assertSame(previous.comparison.weekly, state.comparison.weekly)
         assertSame(previous.comparison.topics, state.comparison.topics)
+        assertSame(previous.comparison.review, state.comparison.review)
         assertEquals(listOf("Ada"), reconciled)
 
         now += week
@@ -137,6 +211,7 @@ class WeeklyProgressSessionTest {
         assertTrue(state.comparison.failed)
         assertNull(state.comparison.weekly)
         assertNull(state.comparison.topics)
+        assertNull(state.comparison.review)
         assertEquals(now, state.snapshot!!.weekly.currentWeek)
         respond = { emptyList() }
         session.compare(pair, true, refresh = true)
@@ -170,9 +245,10 @@ class WeeklyProgressSessionTest {
         assertEquals(ComparisonLoad(), state.comparison)
         respond = { emptyList() }
         session.compare(next, true)
-        pending.complete(listOf(ac("Lin", monday)))
+        pending.complete(listOf(official("Lin", start + 300, "A")))
         assertTrue(state.comparison.weekly!!.weeks.isEmpty())
         assertTrue(state.comparison.topics!!.attempts.isEmpty())
+        assertTrue(state.comparison.review!!.rounds.isEmpty())
         assertEquals(listOf("Ada"), reconciled)
         session.load(PracticeProfile("Lin"))
         assertEquals(ComparisonLoad(), state.comparison)
@@ -221,6 +297,35 @@ class WeeklyProgressSessionTest {
         assertNull(rival.weeks[monday])
         assertTrue(state.snapshot!!.topics.attempts.isNotEmpty())
         assertTrue(state.comparison.topics!!.attempts.isNotEmpty())
+        assertTrue(reads.isEmpty())
+        assertEquals(0, catalogs)
+    }
+
+    @Test fun sharedDemoStandingsNeverTurnTheRivalsSolveIntoAnOwnerRetryResult() {
+        val demo = PracticeProfile(demo = true)
+        session.load(demo)
+        val owner = state.snapshot!!.review
+        val entries = mutableMapOf<String, String>()
+        val queue = RetryQueue(demo, { entries[it] }, { k, v -> entries[k] = v }, { now })
+        val mine = owner.rounds.first()
+        assertTrue(queue.save(mine, mine.problems.single { it.outcome == ReviewOutcome.OPEN }, now))
+        session.compare(demo, true)
+        val rival = state.comparison.review!!.rounds.single()
+        assertEquals(4, rival.id)
+        assertEquals(listOf("A", "C"), rival.problems.filter { it.firstInRound != null }.map { it.problem.index })
+        assertEquals(listOf("B"), rival.outstanding.filter { it.withinSevenDays == true }.map { it.problem.index })
+        assertFalse(queue.save(rival, rival.problems.single { it.outcome == ReviewOutcome.OPEN }, now))
+        queue.reconcile(state.snapshot!!.review, now)
+        val saved = queue.read().single()
+        assertEquals("C", saved.index)
+        assertEquals(ReviewOutcome.OPEN, saved.outcome)
+        assertFalse(saved.uncertain)
+        val ratings = contestRatingDemo(owner)
+        assertEquals("demo", ratings.owner.handle)
+        assertEquals("Lin", ratings.rival!!.handle)
+        assertEquals(mine.start, ratings.owner.events!!.single().dateSeconds)
+        assertEquals(rival.start, ratings.rival!!.events!!.single().dateSeconds)
+        assertEquals(1, reconciled.size)
         assertTrue(reads.isEmpty())
         assertEquals(0, catalogs)
     }

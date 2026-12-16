@@ -16,6 +16,17 @@
             android:text="@string/review_heading"
             android:textSize="26sp" />
         <TextView android:id="@+id/reviewSource" style="@style/ReviewText" />
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/sharedCompare"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:minHeight="48dp" android:layout_marginTop="6dp"
+            android:textColor="?attr/app_text_primary" android:textStyle="bold" android:textSize="16sp"
+            android:saveEnabled="false" app:switchPadding="12dp" />
+        <TextView android:id="@+id/sharedStatus" style="@style/ReviewText"
+            android:textColor="?attr/app_text_primary" android:accessibilityLiveRegion="polite"
+            android:visibility="gone" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/sharedRetry"
+            style="@style/ReviewAction" android:text="@string/weekly_compare_retry" android:visibility="gone" />
         <TextView
             android:id="@+id/coverage"
             style="@style/ReviewText"
@@ -62,6 +73,14 @@
                         android:text="@string/review_choose" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
+            <LinearLayout android:id="@+id/sharedCards" android:orientation="vertical"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:visibility="gone">
+                <include android:id="@+id/sharedOwner" layout="@layout/item_contest_result" />
+                <include android:id="@+id/sharedRival" layout="@layout/item_contest_result" />
+                <TextView android:id="@+id/sharedTimeline" style="@style/ReviewTitle"
+                    android:textSize="16sp" android:layout_marginTop="14dp" />
+            </LinearLayout>
             <com.google.android.material.chip.ChipGroup
                 android:id="@+id/outcomes"
                 android:layout_width="match_parent"
