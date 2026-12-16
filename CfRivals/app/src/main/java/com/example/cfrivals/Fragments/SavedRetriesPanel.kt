@@ -39,6 +39,7 @@ internal class SavedRetriesPanel(
     private val queue: RetryQueue,
     savedState: Bundle?,
     browse: () -> Unit,
+    topics: () -> Unit,
     refresh: () -> Unit
 ) {
     private enum class Filter(val label: Int) {
@@ -59,6 +60,7 @@ internal class SavedRetriesPanel(
         binding.savedOwner.text = if (profile.demo) context.getString(R.string.saved_demo)
             else context.getString(R.string.saved_owner, profile.handle)
         binding.browseContests.setOnClickListener { browse() }
+        binding.browseTopics.setOnClickListener { topics() }
         binding.refreshSaved.setOnClickListener { refresh() }
     }
 
@@ -80,6 +82,7 @@ internal class SavedRetriesPanel(
         binding.savedEmpty.setText(if (items == null) R.string.saved_unreadable else R.string.saved_empty)
         binding.savedHint.isVisible = items != null && items.isEmpty()
         binding.browseContests.isVisible = binding.savedHint.isVisible
+        binding.browseTopics.isVisible = binding.savedHint.isVisible
         binding.savedFilters.removeAllViews()
         binding.savedFilters.isVisible = false
         if (items.isNullOrEmpty()) {
@@ -161,7 +164,8 @@ internal class SavedRetriesPanel(
             open -> MaterialColors.getColor(row.root, R.attr.neon_accent)
             else -> context.getColor(R.color.you_green)
         })
-        row.savedReason.text = context.getString(R.string.saved_reason, saved.roundName)
+        val reason = if (saved.practice) R.string.saved_practice_reason else R.string.saved_reason
+        row.savedReason.text = context.getString(reason, saved.roundName)
         row.savedEvidence.text = when {
             saved.uncertain -> context.getString(R.string.saved_uncertain_hint)
             saved.acceptedAt != null -> context.getString(R.string.saved_accepted, date.format(Date(saved.acceptedAt * 1000)))

@@ -68,7 +68,12 @@ class CodeforcesClient(
 
             val previousSize = submissions.size
             for (submission in page) {
-                submissions.putIfAbsent(submission.id, submission)
+                val previous = submissions.putIfAbsent(submission.id, submission)
+                // A verdict can change while pages overlap. Never publish a mixed
+                // history that might reopen a solved problem on the owner's device.
+                if (previous != null && previous != submission) {
+                    throw SubmissionHistoryException("Submission changed while loading. Please retry.")
+                }
             }
             if (page.size < pageSize) return submissions.values.toList()
             if (submissions.size == previousSize) {

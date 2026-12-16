@@ -3,18 +3,20 @@ package com.example.cfrivals.Fragments
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
 import com.example.cfrivals.Models.DifficultyBand
 import com.example.cfrivals.Models.ProgressLoad
+import com.example.cfrivals.Models.RetryQueue
 import com.example.cfrivals.Models.TopicAttempt
 import com.example.cfrivals.Models.TopicBar
 import com.example.cfrivals.Models.TopicOutcome
 import com.example.cfrivals.Models.TopicPage
 import com.example.cfrivals.Models.WeeklyProgress
 import com.example.cfrivals.R
-import com.example.cfrivals.databinding.ItemRatingRoundBinding
+import com.example.cfrivals.databinding.ItemTopicProblemBinding
 import com.example.cfrivals.databinding.ItemTopicBinding
 import com.example.cfrivals.databinding.PracticeTopicsBinding
 import com.example.cfrivals.databinding.TopicBarBinding
@@ -30,6 +32,8 @@ internal class TopicPanel(
     private val rival: String,
     private val demo: Boolean,
     saved: Bundle?,
+    private val queue: RetryQueue,
+    private val viewSaved: (Int, String) -> Unit,
     compare: (Boolean, Boolean) -> Unit,
     refresh: () -> Unit
 ) {
@@ -48,6 +52,7 @@ internal class TopicPanel(
     private var filter = outcomes.getOrNull(saved?.getInt("topicOutcome") ?: 0)
     private var offset = saved?.getInt("topicOffset") ?: 0
     private var overviewY = saved?.getInt("topicY") ?: 0
+    private var returnY = saved?.takeIf { it.containsKey("topicReturnY") }?.getInt("topicReturnY")
     private var dialog: AlertDialog? = null
     private var state = ProgressLoad()
 
@@ -180,17 +185,36 @@ internal class TopicPanel(
         b.topicMore.setOnClickListener { changePage(end) }
         b.topicFewer.isVisible = offset > 0
         b.topicFewer.setOnClickListener { changePage(offset - PAGE_SIZE) }
-        items.subList(offset, end).forEach(::addProblem)
+        // The previous period is also the owner. Only the second bar in rival mode is read-only.
+        val other = secondary && compared
+        val saved = if (other) null else queue.readForDisplay()
+        val notice = when {
+            other -> R.string.saved_topic_rival
+            saved == null -> R.string.saved_unreadable
+            state.loading -> R.string.saved_loading
+            state.failed || state.snapshot?.practice == null -> R.string.saved_topic_evidence
+            else -> null
+        }
+        b.topicQueueNotice.isVisible = notice != null
+        if (notice != null) b.topicQueueNotice.setText(notice)
+        for (item in items.subList(offset, end)) {
+            val found = saved?.any { it.matches(item.problem.contestId, item.problem.index) } == true
+            addProblem(item, found, notice == null)
+        }
+        returnY?.let { y ->
+            returnY = null
+            scroll(y)
+        }
     }
 
-    private fun addProblem(item: TopicAttempt) {
-        val card = ItemRatingRoundBinding.inflate(inflater, b.topicItems, false)
+    private fun addProblem(item: TopicAttempt, saved: Boolean, writable: Boolean) {
+        val card = ItemTopicProblemBinding.inflate(inflater, b.topicItems, false)
         val problem = item.problem
         val id = problem.contestId.toString() + problem.index
         val rating = problem.rating?.toString() ?: DifficultyBand.UNRATED.label
         card.score.text = text(R.string.topic_label, rating, outcome(item.outcome))
         card.score.setTextColor(accent(secondary))
-        card.round.text = text(R.string.topic_label, id, problem.name)
+        card.problemTitle.text = text(R.string.topic_label, id, problem.name)
         fun timestamp(key: Int, seconds: Long) = text(key, time.format(Date(seconds * 1000)))
         card.whenPlayed.text = listOfNotNull(
             timestamp(R.string.topic_attempt, item.firstAttempt),
@@ -198,9 +222,39 @@ internal class TopicPanel(
             if (item.outcome == TopicOutcome.PENDING)
                 timestamp(R.string.topic_followup, item.firstAttempt + WeeklyProgress.WEEK) else null
         ).joinToString("\n")
-        card.root.contentDescription = listOf(card.round.text, card.score.text, card.whenPlayed.text).joinToString(". ")
-        card.root.setOnClickListener { context.openCodeforcesProblem(problem.contestId, problem.index) }
+        card.topicOpenProblem.contentDescription = text(
+            R.string.saved_topic_link, card.problemTitle.text, card.score.text, card.whenPlayed.text
+        )
+        card.topicOpenProblem.setOnClickListener { context.openCodeforcesProblem(problem.contestId, problem.index) }
         b.topicItems.addView(card.root)
+        val evidence = state.snapshot?.practice
+        val eligible = writable && item.firstSolve == null && item.outcome != TopicOutcome.UNKNOWN &&
+            evidence?.canSave(if (demo) "demo" else owner, problem) == true
+        if (!saved && !eligible) return
+
+        val action = card.topicSaveRetry
+        action.isVisible = true
+        var inQueue = saved
+        fun label() {
+            action.setText(if (inQueue) R.string.saved_view else R.string.saved_add)
+            action.setIconResource(if (inQueue) R.drawable.ic_bookmark_done else R.drawable.ic_bookmark)
+            action.contentDescription = text(
+                R.string.saved_topic_action, action.text, problem.name, problem.index, problem.contestId
+            )
+        }
+        label()
+        action.setOnClickListener {
+            if (inQueue) {
+                returnY = b.root.scrollY
+                viewSaved(problem.contestId, problem.index)
+            } else if (eligible && queue.savePractice(evidence, problem)) {
+                inQueue = true
+                label()
+                Toast.makeText(context, R.string.saved_confirmation, Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(context, R.string.saved_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     private fun score(bar: TopicBar): String {
@@ -268,6 +322,7 @@ internal class TopicPanel(
         out.putInt("topicOutcome", outcomes.indexOf(filter))
         out.putInt("topicOffset", offset)
         out.putInt("topicY", overviewY)
+        returnY?.let { out.putInt("topicReturnY", it) }
     }
 
     fun close() { dialog?.dismiss() }

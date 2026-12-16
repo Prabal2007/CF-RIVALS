@@ -112,6 +112,88 @@ class RetryQueueTest {
         assertNull(queue().readForDisplay())
         assertTrue(queue().read().isEmpty())
         assertFalse(queue().save(round, task, 2000))
+        assertFalse(queue().savePractice(evidence(attempt), problem))
         assertEquals("[{}]", store["v1/handle/ada"])
+    }
+
+    private fun evidence(vararg events: Submission, now: Long = 3000, owner: String = "Ada") =
+        PracticeEvidence.from(owner, events.toList(), listOf(contest), now)
+
+    @Test fun duplicateTagsAndSourcesShareTheSameRecordAndOriginalMetadata() {
+        val verified = evidence(attempt, now = 2000)
+        assertTrue(queue().savePractice(verified, problem.copy(tags = listOf("hashing"), name = "Changed")))
+        assertFalse(queue().savePractice(verified, problem.copy(tags = listOf("implementation"))))
+        assertFalse(queue().save(round, task, 2100))
+        val first = queue(PracticeProfile("ada", "Lin")).read().single()
+        assertTrue(first.practice)
+        assertEquals(problem.name, first.title)
+        assertEquals(2200L, first.savedAt)
+        assertEquals(2000L, first.checkedAt)
+        assertFalse(queue(PracticeProfile("Lin")).savePractice(verified, problem))
+        assertTrue(queue(PracticeProfile(demo = true)).read().isEmpty())
+        assertTrue(queue().remove(first))
+        assertTrue(queue().save(round, task, 2100))
+        assertFalse(queue().savePractice(verified, problem))
+        assertFalse(queue().read().single().practice)
+    }
+
+    @Test fun practiceReopensOnlyOnAnExplicitRejudgeOfTheSameSubmission() {
+        val initial = laterFailure.copy(id = 1, creationTimeSeconds = 1700)
+        assertTrue(queue().savePractice(evidence(initial, now = 2000), problem))
+        val solo = review()
+        queue().reconcile(solo, 3000, evidence(initial, laterFailure, accepted))
+        val solved = queue().read().single()
+        assertTrue(solved.practice)
+        assertEquals(ReviewOutcome.LATER, solved.outcome)
+        assertEquals(2L, solved.acceptedSubmissionId)
+        assertEquals(2600L, solved.acceptedAt)
+        val rejudged = accepted.copy(verdict = "WRONG_ANSWER")
+        for (data in listOf(
+            evidence(now = 3100), evidence(initial, laterFailure, now = 3100),
+            evidence(initial, rejudged.copy(creationTimeSeconds = 2601), now = 3100),
+            evidence(initial, rejudged.copy(testset = "PRETESTS"), now = 3100),
+            evidence(initial, rejudged.copy(verdict = "TESTING"), now = 3100),
+            evidence(initial, rejudged, accepted, now = 3100)
+        )) {
+            queue().reconcile(solo, 3100, data)
+            assertEquals(solved.copy(uncertain = true), queue().read().single())
+        }
+        queue().reconcile(solo, 3200, evidence(initial, rejudged, laterFailure.copy(verdict = "OK"), now = 3200))
+        assertEquals(3L, queue().read().single().acceptedSubmissionId)
+        queue().reconcile(solo, 3300, evidence(initial, rejudged, laterFailure, now = 3300))
+        val reopened = queue().read().single()
+        assertEquals(ReviewOutcome.OPEN, reopened.outcome)
+        assertEquals(solved.savedAt, reopened.savedAt)
+        assertNull(reopened.acceptedSubmissionId)
+        assertNull(reopened.acceptedAt)
+        assertFalse(reopened.uncertain)
+        assertEquals(3300L, reopened.checkedAt)
+    }
+
+    @Test fun nullForeignMismatchedOrOlderEvidenceCannotMutatePracticeSaves() {
+        assertTrue(queue().savePractice(evidence(attempt, now = 2000), problem))
+        val before = queue().read().single()
+        val solved = review(attempt, accepted)
+        queue().reconcile(solved, 3000)
+        queue().reconcile(solved, 3000, evidence(accepted, owner = "Lin"))
+        queue().reconcile(solved, 3200, evidence(accepted))
+        queue().reconcile(solved, 1900, evidence(attempt, now = 1900))
+        assertEquals(before, queue().read().single())
+    }
+
+    @Test fun legacyContestSaveSurvivesAnUpgradeAndStillUsesOwnerReview() {
+        val legacy = """[{"contestId":4,"index":"C","title":"Registration System","roundName":"Round 4",
+            "savedAt":2200,"checkedAt":2000,"outcome":"OPEN","uncertain":false}]"""
+        store["v1/handle/ada"] = legacy
+        assertFalse(queue().read().single().practice)
+        val solved = review(attempt, accepted)
+        queue().reconcile(solved, 3000, evidence(accepted, owner = "Lin"))
+        queue().reconcile(solved, 3100, evidence(accepted))
+        assertEquals(legacy, store["v1/handle/ada"])
+        queue().reconcile(solved, 3000, evidence(attempt, accepted))
+        val updated = queue().read().single()
+        assertEquals(2200L, updated.savedAt)
+        assertEquals(ReviewOutcome.LATER, updated.outcome)
+        assertFalse(updated.practice)
     }
 }

@@ -48,7 +48,8 @@ internal class WeeklyProgressSession(
         val comparison = if (sameOwner) state.comparison.copy(loading = false) else ComparisonLoad()
         if (profile.demo) {
             val now = clock()
-            val snapshot = ProgressSnapshot(weeklyDemo(now), contestDemo(now), now, topicDemo(now))
+            val demo = DemoPractice(now)
+            val snapshot = ProgressSnapshot(weeklyDemo(now), demo.review, now, demo.topics, demo.practice)
             publish(profile, snapshot, null, comparison.enabled)
             return
         }
@@ -68,7 +69,10 @@ internal class WeeklyProgressSession(
                         weekly = WeeklyProgress.fromCatalog(handle, submissions, rounds.orEmpty(), now),
                         review = ContestReview.from(handle, submissions, rounds.orEmpty(), now),
                         checkedAt = now,
-                        topics = topics(handle, submissions, rounds.orEmpty(), now)
+                        topics = topics(handle, submissions, rounds.orEmpty(), now),
+                        // Tags and official entries are optional. Even untagged practice-only
+                        // records can verify a saved problem after a complete import.
+                        practice = PracticeEvidence.from(handle, submissions, rounds.orEmpty(), now)
                     )
                 }
                 ensureActive()
@@ -119,12 +123,13 @@ internal class WeeklyProgressSession(
     private fun loadRival(snapshot: ProgressSnapshot) {
         val profile = active ?: return
         if (profile.demo) {
+            val demo = DemoPractice(snapshot.checkedAt, rival = true)
             showRival(
                 ComparisonLoad(
                     enabled = true,
                     weekly = weeklyRivalDemo(snapshot.checkedAt),
-                    topics = topicDemo(snapshot.checkedAt, rival = true),
-                    review = contestRivalDemo(snapshot.checkedAt)
+                    topics = demo.topics,
+                    review = demo.review
                 )
             )
             return

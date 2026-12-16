@@ -41,6 +41,7 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
     private val ratingsModel: RatingViewModel by activityViewModels()
     private var ratingsPanel: RatingHistoryPanel? = null
     private var section = Section.WEEKLY
+    private var savedFromTopics = false
     private var savedPanel: SavedRetriesPanel? = null
     private var reviewPanel: ContestReviewPanel? = null
     private val utc = TimeZone.getTimeZone("UTC")
@@ -53,6 +54,7 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
         pageEnd = savedInstanceState?.takeIf { it.containsKey("end") }?.getLong("end")
         selected = savedInstanceState?.takeIf { it.containsKey("selected") }?.getLong("selected")
         section = Section.entries.getOrNull(savedInstanceState?.getInt("section") ?: 0) ?: Section.WEEKLY
+        savedFromTopics = section == Section.SAVED && savedInstanceState?.getBoolean("savedFromTopics") == true
         fun select(target: Section) = b.progressTabs.getTabAt(target.ordinal)?.select()
         val ratings = RatingHistoryPanel(b.ratingsPanel, profile, savedInstanceState,
             request = { compare, refresh -> ratingsModel.load(profile, compare, refresh) },
@@ -61,18 +63,20 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
         fun refresh() = model.load(profile, refresh = true)
         val queue = RetryQueue(requireContext(), profile)
         val saved = SavedRetriesPanel(b.savedPanel, profile, queue, savedInstanceState,
-            browse = { select(Section.CONTESTS) }, refresh = ::refresh)
+            browse = { select(Section.CONTESTS) }, topics = { select(Section.TOPICS) }, refresh = ::refresh)
         savedPanel = saved
+        fun showSaved(contestId: Int, index: String) {
+            savedFromTopics = section == Section.TOPICS
+            saved.reveal(contestId, index)
+            select(Section.SAVED)
+        }
         fun loadStandings(refresh: Boolean = false) {
             if (profile.isPair && model.state.value?.comparison?.enabled == true) {
                 ratingsModel.load(profile, compare = true, refresh = refresh)
             }
         }
         val review = ContestReviewPanel(b.roundReview, profile, savedInstanceState, queue,
-            viewSaved = { contestId, index ->
-                saved.reveal(contestId, index)
-                select(Section.SAVED)
-            },
+            viewSaved = ::showSaved,
             compare = { enabled, retry ->
                 viewingRival = false
                 model.compare(profile, enabled, retry)
@@ -87,6 +91,7 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
         val rivalName = if (profile.demo) getString(R.string.weekly_sample_rival) else profile.rival.orEmpty()
         val chart = WeeklyChart(requireContext(), ownerName, rivalName)
         val topics = TopicPanel(b.topicsPanel, ownerName, rivalName, profile.demo, savedInstanceState,
+            queue = queue, viewSaved = ::showSaved,
             compare = { enabled, retry ->
                 viewingRival = false
                 model.compare(profile, enabled, retry)
@@ -119,6 +124,10 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
         }
         val back = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
+                if (section == Section.SAVED && savedFromTopics) {
+                    select(Section.TOPICS)
+                    return
+                }
                 if (section == Section.TOPICS && topics.back()) return
                 if (section != Section.WEEKLY) {
                     select(Section.WEEKLY)
@@ -287,6 +296,7 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
         b.progressTabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab) {
                 section = Section.entries[tab.position]
+                if (section != Section.SAVED) savedFromTopics = false
                 model.state.value?.let { render(it) }
                 if (section == Section.RATINGS) ratings.enter()
                 if (section == Section.CONTESTS) loadStandings()
@@ -319,6 +329,7 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
         pageEnd?.let { outState.putLong("end", it) }
         selected?.let { outState.putLong("selected", it) }
         outState.putInt("section", section.ordinal)
+        outState.putBoolean("savedFromTopics", savedFromTopics)
         outState.putBoolean("viewingRival", viewingRival)
         outState.putBoolean("comparing", model.state.value?.comparison?.enabled == true)
         savedPanel?.saveState(outState)

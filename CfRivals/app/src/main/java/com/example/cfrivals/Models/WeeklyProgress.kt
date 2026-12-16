@@ -129,18 +129,18 @@ internal fun weeklyDemo(now: Long): WeeklyProgress {
     val solo = SubmissionParty("PRACTICE", listOf(PartyMember("demo")), null)
     val team = Problem(231, "A", "Team", 800)
     val theatre = Problem(1, "A", "Theatre Square", 1000)
-    val registry = Problem(4, "C", "Registration System", 1300)
+    val primes = Problem(230, "B", "T-primes", 1300)
     val tiles = Problem(50, "A", "Domino piling", null)
     val events = listOf(
-        Submission(6, "OK", registry, solo, monday),
-        Submission(5, "OK", team, solo, monday),
-        Submission(4, "OK", tiles, solo, monday - WeeklyProgress.DAY),
-        Submission(3, "OK", theatre, solo, monday - WeeklyProgress.DAY),
-        Submission(2, "WRONG_ANSWER", registry, solo, monday - WeeklyProgress.WEEK),
-        Submission(1, "OK", team, solo, monday - 9 * WeeklyProgress.DAY),
-        Submission(7, "OK", Problem(71, "A", "Way Too Long Words", 800), solo, monday - 5 * WeeklyProgress.WEEK)
+        Submission(306, "OK", primes, solo, maxOf(monday, now - WeeklyProgress.DAY)),
+        Submission(305, "OK", team, solo, monday),
+        Submission(304, "OK", tiles, solo, monday - WeeklyProgress.DAY),
+        Submission(303, "OK", theatre, solo, monday - WeeklyProgress.DAY),
+        Submission(302, "WRONG_ANSWER", primes, solo, now - 3 * WeeklyProgress.DAY),
+        Submission(301, "OK", team, solo, monday - 9 * WeeklyProgress.DAY),
+        Submission(307, "OK", Problem(71, "A", "Way Too Long Words", 800), solo, monday - 5 * WeeklyProgress.WEEK)
     )
-    return WeeklyProgress.from("demo", events, setOf(1, 4, 50, 71, 231), now)
+    return WeeklyProgress.from("demo", events, setOf(1, 50, 71, 230, 231), now)
 }
 
 internal fun weeklyRivalDemo(now: Long): WeeklyProgress {
@@ -148,12 +148,12 @@ internal fun weeklyRivalDemo(now: Long): WeeklyProgress {
     val lin = SubmissionParty("PRACTICE", listOf(PartyMember("Lin")), null)
     val watermelon = Problem(4, "A", "Watermelon", 800)
     val events = listOf(
-        Submission(1, "OK", watermelon, lin, monday - WeeklyProgress.WEEK),
-        Submission(2, "OK", Problem(4, "B", "Before an Exam", 1200), lin, monday - 2 * WeeklyProgress.DAY),
-        Submission(3, "OK", Problem(4, "D", "Mysterious Present", 1700), lin, monday - 1),
-        Submission(4, "OK", watermelon, lin, monday),
-        Submission(5, "OK", Problem(50, "A", "Domino piling", null), lin, monday - 3 * WeeklyProgress.WEEK),
-        Submission(6, "OK", Problem(1, "A", "Theatre Square", 1000), lin, monday - 8 * WeeklyProgress.WEEK)
+        Submission(401, "OK", watermelon, lin, monday - WeeklyProgress.WEEK),
+        Submission(402, "OK", Problem(4, "B", "Before an Exam", 1200), lin, monday - 2 * WeeklyProgress.DAY),
+        Submission(403, "OK", Problem(466, "C", "Number of Ways", 1700), lin, monday - 1),
+        Submission(404, "OK", watermelon, lin, monday),
+        Submission(405, "OK", Problem(50, "A", "Domino piling", null), lin, monday - 3 * WeeklyProgress.WEEK),
+        Submission(406, "OK", Problem(1, "A", "Theatre Square", 1000), lin, monday - 8 * WeeklyProgress.WEEK)
     )
-    return WeeklyProgress.from("Lin", events, setOf(1, 4, 50), now)
+    return WeeklyProgress.from("Lin", events, setOf(1, 4, 50, 466), now)
 }

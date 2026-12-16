@@ -44,6 +44,76 @@ class WeeklyProgressSessionTest {
 
     @After fun release() = scope.cancel()
 
+    @Test fun ownerPracticeEvidenceSurvivesMissingTagsRivalSolvesAndAnInterruptedRefresh() {
+        val attempt = ac("Ada", monday - 100).copy(verdict = "WRONG_ANSWER")
+        respond = { if (it == "Ada") listOf(attempt) else listOf(ac(it, monday - 50)) }
+        session.load(pair)
+        val snapshot = requireNotNull(state.snapshot)
+        val evidence = requireNotNull(snapshot.practice)
+        assertTrue(snapshot.review.rounds.isEmpty())
+        assertTrue(snapshot.topics.attempts.isEmpty())
+        assertEquals(snapshot.checkedAt, evidence.checkedAt)
+        assertTrue(evidence.canSave("Ada", attempt.problem))
+        assertFalse(evidence.canSave("Lin", attempt.problem))
+        session.compare(pair, true)
+        assertSame(evidence, state.snapshot!!.practice)
+        assertNull(evidence.firstAcceptance("Ada", attempt.problem))
+        assertEquals(listOf("Ada", "Lin"), reads)
+        assertEquals(1, catalogs)
+        assertEquals(listOf("Ada"), reconciled)
+
+        now += week
+        respond = { throw IOException("interrupted second page") }
+        session.load(pair, refresh = true)
+        assertTrue(state.failed)
+        assertSame(snapshot, state.snapshot)
+        assertEquals(listOf("Ada"), reconciled)
+
+        session.compare(pair, false)
+        val accepted = ac("Ada", monday + 1)
+        respond = { listOf(ac(it, now), accepted, attempt) }
+        session.load(pair, refresh = true)
+        val updated = requireNotNull(state.snapshot!!.practice)
+        assertEquals(now, updated.checkedAt)
+        assertFalse(updated.canSave("Ada", attempt.problem))
+        assertEquals(accepted, updated.firstAcceptance("Ada", attempt.problem))
+        assertEquals(listOf("Ada", "Ada"), reconciled)
+
+        respond = { emptyList() }
+        session.load(PracticeProfile("Lin"))
+        assertNull(state.snapshot!!.practice!!.firstAcceptance("Ada", attempt.problem))
+    }
+
+    @Test fun demoSharesOpenContestProblemsAndKeepsPracticeOnlyRetriesPersonal() {
+        val demo = PracticeProfile(demo = true)
+        session.load(demo)
+        val snapshot = requireNotNull(state.snapshot)
+        val evidence = requireNotNull(snapshot.practice)
+        val drink = snapshot.topics.attempts.single { it.problem.contestId == 706 }
+        assertEquals(TopicOutcome.OPEN, drink.outcome)
+        assertTrue(evidence.canSave("demo", drink.problem))
+        assertFalse(evidence.canSave("Lin", drink.problem))
+        assertFalse(snapshot.review.rounds.any { it.id == 706 })
+
+        val round = snapshot.review.rounds.single { it.id == 4 }
+        val registration = round.problems.single { it.problem.index == "C" }
+        val sameTask = snapshot.topics.attempts.single { it.problem.contestId == 4 && it.problem.index == "C" }
+        assertEquals(registration.events.minOf { it.creationTimeSeconds }, sameTask.firstAttempt)
+        assertEquals(TopicOutcome.OPEN, sameTask.outcome)
+        assertTrue(evidence.canSave("demo", sameTask.problem))
+        assertFalse(snapshot.weekly.weeks.values.flatten().any { it.contestId == 4 && it.index == "C" })
+        val present = snapshot.topics.attempts.single { it.problem.contestId == 4 && it.problem.index == "D" }
+        assertEquals(TopicOutcome.LATE, present.outcome)
+        assertEquals(present.firstSolve, evidence.firstAcceptance("demo", present.problem)?.creationTimeSeconds)
+
+        session.compare(demo, true)
+        assertSame(evidence, state.snapshot!!.practice)
+        val rival = requireNotNull(state.comparison.topics)
+        assertEquals(TopicOutcome.ON_TIME, rival.attempts.single { it.problem.contestId == 706 }.outcome)
+        assertTrue(reads.isEmpty())
+        assertEquals(0, catalogs)
+    }
+
     @Test fun contestReviewUsesTheOwnersCutoffAndReusesTheSharedComparison() {
         respond = { handle ->
             if (handle == "Ada") listOf(official(handle, start + 100, "A"))

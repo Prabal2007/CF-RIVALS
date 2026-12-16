@@ -1,32 +1,59 @@
 package com.example.cfrivals.Models
 
-/** Rolling, illustrative practice data for real, linkable Codeforces problems. */
-internal fun topicDemo(cutoff: Long, rival: Boolean = false): TopicHistory {
-    val handle = if (rival) "Lin" else "Ada"
+/** Use the same submission IDs for each example shown in both Contests and Topics. */
+internal class DemoPractice(cutoff: Long, rival: Boolean = false) {
+    val review = if (rival) contestRivalDemo(cutoff) else contestDemo(cutoff)
+    val topics: TopicHistory
+    val practice: PracticeEvidence?
+
+    init {
+        val handle = if (rival) "Lin" else "demo"
+        val personal = practiceEvents(cutoff, handle, rival)
+        val rounds = review.rounds.map { Contest(it.id, "FINISHED", it.name, it.start, it.end - it.start) }
+        val contests = rounds + personal.map { it.problem.contestId }.distinct().map { Contest(it, "FINISHED") }
+        val recorded = review.rounds.flatMap { it.problems }.flatMap { it.events }
+        val selected = recorded.mapNotNull { event ->
+            val tags = when (event.problem.contestId to event.problem.index) {
+                4 to "C" -> listOf("hashing", "implementation")
+                4 to "D" -> listOf("dp", "sortings")
+                else -> return@mapNotNull null
+            }
+            event.copy(problem = event.problem.copy(tags = tags))
+        }
+        topics = TopicHistory.from(handle, personal + selected, contests, cutoff)
+        practice = if (rival) null else PracticeEvidence.from(handle, personal + recorded, contests, cutoff)
+    }
+}
+
+internal fun topicDemo(cutoff: Long, rival: Boolean = false) = DemoPractice(cutoff, rival).topics
+
+private fun practiceEvents(cutoff: Long, handle: String, rival: Boolean): List<Submission> {
     val solo = SubmissionParty("PRACTICE", listOf(PartyMember(handle)), null)
     val events = mutableListOf<Submission>()
-    fun practice(problem: Problem, daysAgo: Int, solvedAfter: Int?) {
-        fun submit(age: Int, verdict: String) {
+    // Reserve the low IDs for the contest sample and keep each student's IDs separate.
+    val firstId = if (rival) 200L else 100L
+    val monday = WeeklyProgress.monday(cutoff)
+    fun ago(days: Int) = cutoff - days * WeeklyProgress.DAY
+    fun practice(problem: Problem, attemptedAt: Long, solvedAt: Long?) {
+        fun submit(at: Long, verdict: String) {
             events.add(
-                Submission(
-                    events.size + 1L, verdict, problem, solo, cutoff - age * 86_400L,
-                    "TESTS", problem.contestId
-                )
+                Submission(firstId + events.size, verdict, problem, solo, at, "TESTS", problem.contestId)
             )
         }
-        submit(daysAgo, "WRONG_ANSWER")
-        if (solvedAfter != null) submit(daysAgo - solvedAfter, "OK")
+        if (attemptedAt != solvedAt) submit(attemptedAt, "WRONG_ANSWER")
+        if (solvedAt != null) submit(solvedAt, "OK")
     }
 
-    practice(Problem(279, "B", "Books", 1400, listOf("binary search", "two pointers")), 19, 3)
+    practice(Problem(279, "B", "Books", 1400, listOf("binary search", "two pointers")), ago(19), ago(16))
     practice(Problem(706, "B", "Interesting drink", 1100, listOf("binary search", "sortings")),
-        12, if (rival) 2 else null)
-    practice(Problem(230, "B", "T-primes", 1300, listOf("math", "number theory")), 3, 1)
-    practice(Problem(4, "C", "Registration System", 1300, listOf("hashing", "implementation")), 17, 9)
-    practice(Problem(50, "A", "Domino piling", null, listOf("math", "greedy")), 10, 1)
-    practice(Problem(474, "B", "Worms", 1200, listOf("binary search")), 38, 4)
-    practice(Problem(492, "B", "Vanya and Lanterns", 1200, listOf("binary search", "sortings")), 46, 2)
-    practice(Problem(4, "A", "Watermelon", 800, listOf("math")), 51, null)
-    val contests = events.map { it.problem.contestId }.distinct().map { Contest(it, "FINISHED") }
-    return TopicHistory.from(handle, events, contests, cutoff)
+        ago(12), if (rival) ago(10) else null)
+    practice(Problem(230, "B", "T-primes", 1300, listOf("math", "number theory")), ago(3), maxOf(monday, ago(1)))
+    val tiles = Problem(50, "A", "Domino piling", null, listOf("math", "greedy"))
+    val solvedAt = monday - 3 * WeeklyProgress.WEEK
+    if (rival) practice(tiles, solvedAt, solvedAt)
+    else practice(tiles, monday - WeeklyProgress.WEEK, monday - WeeklyProgress.DAY)
+    practice(Problem(474, "B", "Worms", 1200, listOf("binary search")), ago(38), ago(34))
+    practice(Problem(492, "B", "Vanya and Lanterns", 1200, listOf("binary search", "sortings")), ago(46), ago(44))
+    practice(Problem(617, "A", "Elephant", 800, listOf("math")), ago(51), null)
+    return events
 }

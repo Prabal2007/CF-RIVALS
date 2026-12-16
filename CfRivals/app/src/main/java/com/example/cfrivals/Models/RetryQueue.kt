@@ -22,7 +22,9 @@ data class SavedRetry(
     val outcome: ReviewOutcome = ReviewOutcome.OPEN,
     val acceptedAt: Long? = null,
     val uncertain: Boolean = false,
-    val acceptedSubmissionId: Long? = null
+    val acceptedSubmissionId: Long? = null,
+    // Earlier v1 records were all saved from the owner's contest review.
+    val practice: Boolean = false
 ) {
     internal fun matches(id: Int, problemIndex: String) = contestId == id && index == problemIndex
 
@@ -44,6 +46,29 @@ data class SavedRetry(
             outcome = task.outcome,
             acceptedAt = acceptance?.creationTimeSeconds,
             acceptedSubmissionId = acceptance?.id,
+            uncertain = false
+        )
+    }
+
+    internal fun refreshedPractice(evidence: PracticeEvidence, owner: String): SavedRetry {
+        if (evidence.checkedAt < checkedAt) return this
+        val record = evidence.record(owner, contestId, index) ?: return copy(uncertain = true)
+        val accepted = record.acceptance
+        if (accepted == null && outcome != ReviewOutcome.OPEN) {
+            // A vanished acceptance or a later failed attempt cannot establish a rejudge.
+            if (acceptedSubmissionId == null || acceptedAt == null ||
+                record.failures[acceptedSubmissionId] != acceptedAt
+            ) return copy(uncertain = true)
+        }
+        return copy(
+            checkedAt = evidence.checkedAt,
+            outcome = when {
+                accepted == null -> ReviewOutcome.OPEN
+                accepted.author?.participantType == "CONTESTANT" -> ReviewOutcome.IN_ROUND
+                else -> ReviewOutcome.LATER
+            },
+            acceptedAt = accepted?.creationTimeSeconds,
+            acceptedSubmissionId = accepted?.id,
             uncertain = false
         )
     }
@@ -78,11 +103,24 @@ class RetryQueue internal constructor(
             task !in round.problems || checkedAt < round.end || problem.index.isBlank() ||
             problem.name.isBlank() || round.name.isBlank() || !task.hasEvidenceFor(handle)
         ) return false
-        val items = readForDisplay() ?: return false
-        if (items.any { it.matches(round.id, problem.index) }) return false
-        val item = SavedRetry(
+        return insert(SavedRetry(
             round.id, problem.index, problem.name, round.name, problem.rating, clock(), checkedAt
-        )
+        ))
+    }
+
+    fun savePractice(evidence: PracticeEvidence, problem: Problem): Boolean {
+        val record = evidence.open(handle, problem) ?: return false
+        // Use the imported problem metadata even when this was opened through a different tag.
+        val verified = record.problem
+        return insert(SavedRetry(
+            verified.contestId, verified.index, verified.name, record.roundName, verified.rating,
+            clock(), evidence.checkedAt, practice = true
+        ))
+    }
+
+    private fun insert(item: SavedRetry): Boolean {
+        val items = readForDisplay() ?: return false
+        if (items.any { it.matches(item.contestId, item.index) }) return false
         store(key, gson.toJson(listOf(item) + items))
         return true
     }
@@ -96,11 +134,15 @@ class RetryQueue internal constructor(
     }
 
     /** Called only after all pages and the contest catalog loaded successfully. */
-    fun reconcile(review: ContestReview, checkedAt: Long) {
+    fun reconcile(review: ContestReview, checkedAt: Long, practice: PracticeEvidence? = null) {
+        if (practice != null && !practice.belongsTo(handle, checkedAt)) return
         val items = readForDisplay() ?: return
         if (items.isEmpty()) return
         val rounds = review.rounds.associateBy { it.id }
         val updated = items.map { saved ->
+            if (saved.practice) {
+                return@map if (practice == null) saved else saved.refreshedPractice(practice, handle)
+            }
             // Missing metadata in an unrelated round must not block a verified result.
             val task = rounds[saved.contestId]?.problems
                 ?.firstOrNull { it.problem.index == saved.index }

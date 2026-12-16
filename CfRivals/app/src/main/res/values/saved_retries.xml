@@ -11,7 +11,13 @@
     <string name="saved_loading">Checking saved problems…</string>
     <string name="saved_stale">Refresh failed. Saved results may be out of date.</string>
     <string name="saved_empty">No saved problems yet</string>
-    <string name="saved_hint">Open a finished round and choose “Save for later” on a problem you still want to solve.</string>
+    <string name="saved_hint">Choose “Save for later” on one of your unfinished problems in Topics or Contests.</string>
+    <string name="saved_topics">Browse topics</string>
+    <string name="saved_practice_reason">Saved from practice · %1$s</string>
+    <string name="saved_topic_action">%1$s, %2$s, problem %3$s in contest %4$d</string>
+    <string name="saved_topic_link">Open %1$s on Codeforces. %2$s. %3$s</string>
+    <string name="saved_topic_evidence">Refresh your history to verify unfinished problems before saving.</string>
+    <string name="saved_topic_rival">You can save retries from your own problem list.</string>
     <string name="saved_browse">Review contests</string>
     <string name="saved_all">All</string>
     <string name="saved_solved">Solved</string>

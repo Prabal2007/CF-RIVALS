@@ -53,6 +53,8 @@
             <com.google.android.material.button.MaterialButton android:id="@+id/topicFilter"
                 style="@style/TopicButton" />
             <TextView android:id="@+id/topicPage" style="@style/ReviewText" />
+            <TextView android:id="@+id/topicQueueNotice" style="@style/ReviewText"
+                android:accessibilityLiveRegion="polite" android:visibility="gone" />
         </LinearLayout>
         <LinearLayout android:id="@+id/topicItems"
             android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />

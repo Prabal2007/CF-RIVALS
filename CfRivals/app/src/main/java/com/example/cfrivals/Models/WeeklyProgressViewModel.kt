@@ -11,7 +11,8 @@ data class ProgressSnapshot(
     val weekly: WeeklyProgress,
     val review: ContestReview,
     val checkedAt: Long,
-    val topics: TopicHistory = TopicHistory(emptyList())
+    val topics: TopicHistory = TopicHistory(emptyList()),
+    val practice: PracticeEvidence? = null
 )
 
 data class ComparisonLoad(
@@ -38,7 +39,7 @@ class WeeklyProgressViewModel(application: Application) : AndroidViewModel(appli
         history = { RetrofitClient.instance.getSubmissionHistory(it) },
         catalog = { RetrofitClient.instance.getRegularContests() },
         onOwner = { profile, snapshot ->
-            RetryQueue(application, profile).reconcile(snapshot.review, snapshot.checkedAt)
+            RetryQueue(application, profile).reconcile(snapshot.review, snapshot.checkedAt, snapshot.practice)
         },
         onState = { result.value = it }
     )

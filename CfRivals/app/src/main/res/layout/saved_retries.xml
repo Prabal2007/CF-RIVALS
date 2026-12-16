@@ -35,6 +35,9 @@
             style="@style/SavedAction"
             android:layout_marginTop="16dp"
             android:text="@string/saved_browse" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/browseTopics" style="@style/SavedAction"
+            android:text="@string/saved_topics" android:visibility="gone" />
         <com.google.android.material.chip.ChipGroup
             android:id="@+id/savedFilters"
             android:layout_width="match_parent"

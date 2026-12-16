@@ -11,6 +11,7 @@ import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
@@ -107,9 +108,11 @@ class RetryQueueScreenTest {
                 assertEquals("https://codeforces.com/contest/4/problem/C", request?.dataString)
 
                 onView(withId(R.id.removeSaved)).perform(scrollTo(), click())
+                onView(withId(android.R.id.button1)).inRoot(isDialog()).check(matches(isDisplayed()))
                 pressBack()
                 onView(withId(R.id.removeSaved)).perform(scrollTo(), click())
-                onView(withId(android.R.id.button1)).check(matches(withText(R.string.saved_remove))).perform(click())
+                onView(withId(android.R.id.button1)).inRoot(isDialog())
+                    .check(matches(withText(R.string.saved_remove))).perform(click())
                 onView(withId(R.id.savedEmpty)).check(matches(isDisplayed()))
                 onView(withText(R.string.progress_contests_tab)).perform(click())
                 onView(withId(R.id.saveRetry)).check(matches(withText(R.string.saved_add)))
