@@ -9,6 +9,11 @@
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:padding="16dp">
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/backToWeek"
+            style="@style/ReviewAction"
+            android:text="@string/review_back_week"
+            android:visibility="gone" />
         <TextView
             android:id="@+id/reviewTitle"
             style="@style/ReviewTitle"
@@ -16,6 +21,11 @@
             android:text="@string/review_heading"
             android:textSize="26sp" />
         <TextView android:id="@+id/reviewSource" style="@style/ReviewText" />
+        <TextView android:id="@+id/weekRoundMissing" style="@style/ReviewText"
+            android:text="@string/review_week_missing"
+            android:textColor="?attr/app_text_primary"
+            android:accessibilityLiveRegion="polite"
+            android:visibility="gone" />
         <com.google.android.material.materialswitch.MaterialSwitch
             android:id="@+id/sharedCompare"
             android:layout_width="match_parent" android:layout_height="wrap_content"

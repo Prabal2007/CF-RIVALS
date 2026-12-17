@@ -20,6 +20,8 @@ import com.example.cfrivals.Models.ProgressLoad
 import com.example.cfrivals.Models.RatingViewModel
 import com.example.cfrivals.Models.RetryQueue
 import com.example.cfrivals.Models.WeeklyPage
+import com.example.cfrivals.Models.WeekRound
+import com.example.cfrivals.Models.roundsStartingIn
 import com.example.cfrivals.Models.WeeklyProgress.Companion.DAY
 import com.example.cfrivals.Models.WeeklyProgress.Companion.PAGE_WEEKS
 import com.example.cfrivals.Models.WeeklyProgress.Companion.WEEK
@@ -43,6 +45,8 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
     private var ratingsPanel: RatingHistoryPanel? = null
     private var section = Section.WEEKLY
     private var savedFrom: Section? = null
+    private var weekRound: WeekRound? = null
+    private var ownerKey = ""
     private var savedPanel: SavedRetriesPanel? = null
     private var reviewPanel: ContestReviewPanel? = null
     private val utc = TimeZone.getTimeZone("UTC")
@@ -52,11 +56,22 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val b = FragmentProgressBinding.bind(view)
         val profile = PracticeProfile.read(requireContext().getSharedPreferences("CF_PREFS", Context.MODE_PRIVATE))
+        ownerKey = if (profile.demo) "demo" else "handle/" + profile.handle.orEmpty().trim().lowercase()
         pageEnd = savedInstanceState?.takeIf { it.containsKey("end") }?.getLong("end")
         selected = savedInstanceState?.takeIf { it.containsKey("selected") }?.getLong("selected")
         section = Section.entries.getOrNull(savedInstanceState?.getInt("section") ?: 0) ?: Section.WEEKLY
+        weekRound = selected?.let { monday ->
+            savedInstanceState?.takeIf { it.containsKey("weekRoundId") && it.getString("weekRoundOwner") == ownerKey }
+                ?.let { WeekRound(monday, it.getInt("weekRoundId")) }
+        }
+        if (savedInstanceState?.containsKey("weekRoundId") == true && weekRound == null) {
+            selected = null
+            pageEnd = null
+            section = Section.WEEKLY
+        }
         savedFrom = Section.entries.getOrNull(savedInstanceState?.getInt("savedFrom", -1) ?: -1)
-            ?.takeIf { section == Section.SAVED && (it == Section.TOPICS || it == Section.LEVELS) }
+            ?.takeIf { section == Section.SAVED && (it == Section.TOPICS || it == Section.LEVELS ||
+                (it == Section.CONTESTS && weekRound != null)) }
         fun select(target: Section) = b.progressTabs.getTabAt(target.ordinal)?.select()
         val ratings = RatingHistoryPanel(b.ratingsPanel, profile, savedInstanceState,
             request = { compare, refresh -> ratingsModel.load(profile, compare, refresh) },
@@ -68,12 +83,13 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
             browse = { select(Section.CONTESTS) }, topics = { select(Section.TOPICS) }, refresh = ::refresh)
         savedPanel = saved
         fun showSaved(contestId: Int, index: String) {
-            savedFrom = section.takeIf { it == Section.TOPICS || it == Section.LEVELS }
+            savedFrom = section.takeIf { it == Section.TOPICS || it == Section.LEVELS ||
+                (it == Section.CONTESTS && weekRound != null) }
             saved.reveal(contestId, index)
             select(Section.SAVED)
         }
         fun loadStandings(refresh: Boolean = false) {
-            if (profile.isPair && model.state.value?.comparison?.enabled == true) {
+            if (weekRound == null && profile.isPair && model.state.value?.comparison?.enabled == true) {
                 ratingsModel.load(profile, compare = true, refresh = refresh)
             }
         }
@@ -89,6 +105,7 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
                 loadStandings(refresh = true)
             })
         reviewPanel = review
+        b.roundReview.backToWeek.setOnClickListener { select(Section.WEEKLY) }
         val ownerName = if (profile.demo) getString(R.string.weekly_sample_owner) else profile.handle.orEmpty()
         val rivalName = if (profile.demo) getString(R.string.weekly_sample_rival) else profile.rival.orEmpty()
         val chart = WeeklyChart(requireContext(), ownerName, rivalName)
@@ -178,6 +195,18 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
                     else -> getString(R.string.progress_week_summary, count(bar.total))
                 }
                 val groups = ConcatAdapter()
+                val reviewData = model.state.value?.snapshot?.review
+                if (!other && reviewData != null) {
+                    val rounds = reviewData.roundsStartingIn(week.start)
+                    if (rounds.isNotEmpty()) {
+                        groups.addAdapter(WeeklyRoundsAdapter(rounds, reviewData.incomplete) {
+                            review.fromWeek(rounds) { id ->
+                                weekRound = WeekRound(week.start, id)
+                                select(Section.CONTESTS)
+                            }
+                        })
+                    }
+                }
                 for ((rating, tasks) in bar.problems.groupBy { it.rating }) {
                     val label = rating?.let { getString(R.string.progress_rating, it) }
                         ?: getString(R.string.progress_unrated)
@@ -301,7 +330,7 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
                 if (showingSaved) saved.render(state.loading, state.failed)
                 if (reviewing && data != null) {
                     review.render(data.review, state.loading, data.checkedAt, state.comparison,
-                        ratingsModel.state.value, state.failed)
+                        ratingsModel.state.value, state.failed, weekRound)
                 }
             } else {
                 draw(state)
@@ -316,8 +345,15 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
         b.progressTabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab) {
                 section = Section.entries[tab.position]
+                val returning = weekRound != null && section == Section.WEEKLY
+                if (section != Section.CONTESTS && !(section == Section.SAVED && savedFrom == Section.CONTESTS)) {
+                    weekRound = null
+                }
                 if (section != Section.SAVED) savedFrom = null
                 model.state.value?.let { render(it) }
+                if (returning && !b.root.isInTouchMode) b.problemList.post {
+                    b.problemList.findViewById<View>(R.id.weekRounds)?.requestFocus() ?: b.backToWeeks.requestFocus()
+                }
                 if (section == Section.RATINGS) ratings.enter()
                 if (section == Section.CONTESTS) loadStandings()
             }
@@ -348,6 +384,10 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
         super.onSaveInstanceState(outState)
         pageEnd?.let { outState.putLong("end", it) }
         selected?.let { outState.putLong("selected", it) }
+        weekRound?.let {
+            outState.putInt("weekRoundId", it.contestId)
+            outState.putString("weekRoundOwner", ownerKey)
+        }
         outState.putInt("section", section.ordinal)
         savedFrom?.let { outState.putInt("savedFrom", it.ordinal) }
         outState.putBoolean("viewingRival", viewingRival)

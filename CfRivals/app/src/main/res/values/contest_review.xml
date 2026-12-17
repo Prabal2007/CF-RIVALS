@@ -2,6 +2,19 @@
     <string name="progress_weeks_tab">Weekly</string>
     <string name="progress_contests_tab">Contests</string>
     <string name="review_heading">Contest review</string>
+    <string name="review_back_week">Back to week</string>
+    <string name="review_week_missing">This contest is no longer available for the selected week. Return to the week to check other results.</string>
+    <string name="review_week_one">Review contest</string>
+    <string name="review_week_many">Choose contest · %1$d</string>
+    <string name="review_week_title">Your finished contests</string>
+    <string name="review_week_start">Started this week (UTC)</string>
+    <string name="review_week_partial">Started this week (UTC) · Some entries could not be verified</string>
+    <string name="review_week_hint">%1$s · %2$s</string>
+    <string name="review_week_choice">#%1$d · %2$s\n%3$s</string>
+    <plurals name="review_week_open">
+        <item quantity="one">%1$d problem still open</item>
+        <item quantity="other">%1$d problems still open</item>
+    </plurals>
     <string name="review_choose">Choose round</string>
     <string name="review_source">%1$s · Individual entries from public submissions</string>
     <string name="review_demo">Offline demo · Sample results for real problems</string>

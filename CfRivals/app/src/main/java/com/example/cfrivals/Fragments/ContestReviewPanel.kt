@@ -20,6 +20,7 @@ import com.example.cfrivals.Models.ReviewedRound
 import com.example.cfrivals.Models.SharedContest
 import com.example.cfrivals.Models.Submission
 import com.example.cfrivals.R
+import com.example.cfrivals.Models.WeekRound
 import com.example.cfrivals.databinding.ContestReviewBinding
 import com.example.cfrivals.databinding.ItemReviewProblemBinding
 import com.google.android.material.chip.Chip
@@ -71,12 +72,30 @@ internal class ContestReviewPanel(
     fun render(
         review: ContestReview, loading: Boolean, checkedAt: Long = 0L,
         comparison: ComparisonLoad = ComparisonLoad(), ratings: RatingScreen? = null,
-        failed: Boolean = false
+        failed: Boolean = false, weekRound: WeekRound? = null
     ) {
         binding.refreshReview.isEnabled = !loading
         this.checkedAt = checkedAt
         savedKeys = queue.read().mapTo(mutableSetOf()) { it.contestId to it.index }
         picker?.dismiss()
+        binding.backToWeek.isVisible = weekRound != null
+        binding.weekRoundMissing.isVisible = false
+        if (weekRound != null) {
+            // The graph linked to an owner round, even when a shared ranking is selected.
+            // Leave that comparison in memory so it is still available on return.
+            pairs = emptyMap()
+            binding.sharedCompare.isVisible = false
+            binding.sharedStatus.isVisible = false
+            binding.sharedRetry.isVisible = false
+            binding.noRounds.isVisible = false
+            binding.coverage.isVisible = review.incomplete
+            binding.chooseRound.isVisible = false
+            val exact = weekRound.findIn(review)
+            binding.roundContent.isVisible = exact != null
+            binding.weekRoundMissing.isVisible = exact == null && !loading
+            if (exact != null) showRound(exact, rival = false)
+            return
+        }
         val matches = shared.matches(review, comparison, ratings, loading, failed)
         pairs = matches.associateBy { it.owner.round.id }
         val rounds = if (matches.isEmpty()) review.rounds else matches.map { it.owner.round }
@@ -90,15 +109,34 @@ internal class ContestReviewPanel(
         showRound(round)
     }
 
-    private fun chooseRound(rounds: List<ReviewedRound>) {
+    fun fromWeek(rounds: List<ReviewedRound>, open: (Int) -> Unit) {
+        fun select(round: ReviewedRound) {
+            filter = Filter.ALL
+            expanded.clear()
+            binding.root.scrollTo(0, 0)
+            open(round.id)
+        }
+        when (rounds.size) {
+            0 -> return
+            1 -> select(rounds.single())
+            else -> chooseRound(rounds, ::select)
+        }
+    }
+
+    private fun chooseRound(rounds: List<ReviewedRound>, fromWeek: ((ReviewedRound) -> Unit)? = null) {
+        picker?.dismiss()
         val labels = rounds.map { round ->
-            context.getString(R.string.review_picker_row, round.name, dateRange(round))
+            if (fromWeek == null) context.getString(R.string.review_picker_row, round.name, dateRange(round))
+            else context.getString(R.string.review_week_choice, round.id, round.name, dateRange(round))
         }
         picker = MaterialAlertDialogBuilder(context)
             .setTitle(R.string.review_choose)
             .setAdapter(ArrayAdapter(context, R.layout.item_round_choice, labels)) { _, index ->
-                showRound(rounds[index])
-                binding.root.scrollTo(0, 0)
+                if (fromWeek != null) fromWeek(rounds[index])
+                else {
+                    showRound(rounds[index])
+                    binding.root.scrollTo(0, 0)
+                }
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
