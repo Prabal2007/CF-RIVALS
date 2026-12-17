@@ -85,6 +85,87 @@ class RetryQueueTest {
         assertEquals(3400L, reopened.checkedAt)
     }
 
+    @Test fun matchingIdWithADifferentSubmissionTimeIsNotAConfirmedRejudge() {
+        assertTrue(queue().save(round, task, 2000))
+        queue().reconcile(review(attempt, accepted), 3000)
+        val solved = queue().read().single()
+        val conflict = accepted.copy(verdict = "WRONG_ANSWER", creationTimeSeconds = 2601)
+        queue().reconcile(review(attempt, conflict), 3500)
+        assertEquals(solved.copy(uncertain = true, lastRefreshAt = 3500, change = RetryChange.UNCONFIRMED), queue().read().single())
+
+        // Corrected evidence for the original submission can still reopen the retry.
+        queue().reconcile(review(attempt, accepted.copy(verdict = "WRONG_ANSWER")), 4000)
+        val reopened = queue().read().single()
+        assertEquals(ReviewOutcome.OPEN, reopened.outcome)
+        assertFalse(reopened.uncertain)
+        assertEquals(4000L, reopened.checkedAt)
+    }
+
+    @Test fun aLaterImportReplacesTheReportEvenWhenVerificationWasInconclusive() {
+        assertTrue(queue().save(round, task, 2000))
+        queue().reconcile(review(attempt, accepted), 3000)
+        val solved = queue().read().single()
+        assertEquals(RetryChange.SOLVED, solved.change)
+        assertEquals(3000L, solved.lastRefreshAt)
+        queue().reconcile(review(attempt, laterFailure), 3500)
+        val pending = queue().read().single()
+        assertEquals(RetryChange.UNCONFIRMED, pending.change)
+        assertEquals(3000L, pending.checkedAt)
+        assertEquals(3500L, pending.lastRefreshAt)
+        val failure = review(attempt, accepted.copy(verdict = "WRONG_ANSWER"))
+        // An older response can still be newer than the last verified acceptance.
+        queue().reconcile(failure, 3400)
+        queue().reconcile(failure, 3500)
+        assertEquals(pending, queue().read().single())
+        queue().reconcile(failure, 3600)
+        assertEquals(RetryChange.REOPENED, queue().read().single().change)
+        queue().reconcile(failure, 3700)
+        val stable = queue().read().single()
+        assertNull(stable.change)
+        assertEquals(3700L, stable.lastRefreshAt)
+        assertEquals(ReviewOutcome.OPEN, stable.outcome)
+    }
+
+    @Test fun oneOwnerRefreshRecordsOnlyTransitionsAcrossContestAndPractice() {
+        val otherProblem = problem.copy(index = "B", name = "Before an Exam")
+        val start = laterFailure.copy(id = 4, problem = otherProblem, creationTimeSeconds = 1800)
+        val solve = accepted.copy(id = 5, problem = otherProblem)
+        assertTrue(queue().save(round, task, 2000))
+        assertTrue(queue().savePractice(evidence(start, now = 2000), otherProblem))
+        val initial = queue().read()
+        queue().reconcile(review(attempt, accepted), 3000)
+        queue().reconcile(review(attempt, accepted), 3000, evidence(start, owner = "Lin"))
+        assertEquals(initial, queue().read())
+        queue().reconcile(review(attempt, accepted), 3000, evidence(start, attempt, accepted))
+        val first = queue().read().associateBy { it.index }
+        assertEquals(RetryChange.SOLVED, first.getValue("C").change)
+        assertNull(first.getValue("B").change)
+        assertTrue(first.values.all { it.lastRefreshAt == 3000L })
+        val newer = accepted.copy(id = 6, creationTimeSeconds = 2900)
+        val revoked = accepted.copy(verdict = "RUNTIME_ERROR")
+        queue().reconcile(review(attempt, revoked, newer), 4000,
+            evidence(attempt, start, solve, revoked, newer, now = 4000))
+        val latest = queue().read().associateBy { it.index }
+        assertNull(latest.getValue("C").change)
+        assertEquals(6L, latest.getValue("C").acceptedSubmissionId)
+        assertEquals(RetryChange.SOLVED, latest.getValue("B").change)
+        assertTrue(queue(PracticeProfile("Lin")).read().isEmpty())
+        assertTrue(queue().remove(latest.getValue("B")))
+        assertNull(queue().read().single().change)
+    }
+
+    @Test fun oldSolvedSaveWithoutAnAcceptanceIdCannotBeReopenedByAnotherFailure() {
+        assertTrue(queue().save(round, task, 2000))
+        queue().reconcile(review(attempt, accepted), 3000)
+        val solved = queue().read().single().copy(acceptedSubmissionId = null)
+        store["v1/handle/ada"] = com.google.gson.Gson().toJson(listOf(solved))
+        assertEquals(solved, queue().read().single())
+        queue().reconcile(review(attempt, laterFailure), 3500)
+        assertEquals(solved.copy(uncertain = true, lastRefreshAt = 3500, change = RetryChange.UNCONFIRMED), queue().read().single())
+        queue().reconcile(review(attempt, accepted, laterFailure), 4000)
+        assertEquals(solved.copy(acceptedSubmissionId = accepted.id, checkedAt = 4000, lastRefreshAt = 4000, change = RetryChange.VERIFIED), queue().read().single())
+    }
+
     @Test fun pendingMissingOrForeignEvidenceRetainsTheLastVerifiedResultAndTime() {
         queue().save(round, task, 2000)
         queue().reconcile(review(attempt, accepted), 3000)
@@ -98,12 +179,13 @@ class RetryQueueTest {
             review(attempt, accepted.copy(verdict = "TESTING")),
             review(attempt, accepted.copy(testset = "PRETESTS"))
         )) {
+            store["v1/handle/ada"] = com.google.gson.Gson().toJson(listOf(solved))
             queue().reconcile(snapshot, 3500)
-            assertEquals(solved.copy(uncertain = true), queue().read().single())
+            assertEquals(solved.copy(uncertain = true, lastRefreshAt = 3500, change = RetryChange.UNCONFIRMED), queue().read().single())
         }
         queue().reconcile(review(attempt, accepted).copy(incomplete = true), 4000)
         queue().reconcile(review(attempt, accepted.copy(verdict = "WRONG_ANSWER")), 3200)
-        assertEquals(solved.copy(checkedAt = 4000), queue().read().single())
+        assertEquals(solved.copy(checkedAt = 4000, lastRefreshAt = 4000, change = RetryChange.VERIFIED), queue().read().single())
     }
 
     @Test fun corruptStorageCannotBeOverwrittenByAnotherSave() {
@@ -155,8 +237,9 @@ class RetryQueueTest {
             evidence(initial, rejudged.copy(verdict = "TESTING"), now = 3100),
             evidence(initial, rejudged, accepted, now = 3100)
         )) {
+            store["v1/handle/ada"] = com.google.gson.Gson().toJson(listOf(solved))
             queue().reconcile(solo, 3100, data)
-            assertEquals(solved.copy(uncertain = true), queue().read().single())
+            assertEquals(solved.copy(uncertain = true, lastRefreshAt = 3100, change = RetryChange.UNCONFIRMED), queue().read().single())
         }
         queue().reconcile(solo, 3200, evidence(initial, rejudged, laterFailure.copy(verdict = "OK"), now = 3200))
         assertEquals(3L, queue().read().single().acceptedSubmissionId)

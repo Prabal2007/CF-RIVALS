@@ -119,8 +119,9 @@ class SharedContestTest {
             assertEquals(ReviewOutcome.UNCERTAIN, disputed.problems.single().outcome)
             assertTrue(match(conflict).isEmpty())
             assertFalse(queue.save(disputed, disputed.problems.single(), now + 2))
+            store["v1/handle/ada"] = com.google.gson.Gson().toJson(listOf(solved))
             queue.reconcile(conflict, now + 2)
-            assertEquals(solved.copy(uncertain = true), queue.read().single())
+            assertEquals(solved.copy(uncertain = true, lastRefreshAt = now + 2, change = RetryChange.UNCONFIRMED), queue.read().single())
         }
         val rivalRound = review("Lin", peer).rounds.single()
         assertFalse(queue.save(rivalRound, rivalRound.problems.single(), now + 3))

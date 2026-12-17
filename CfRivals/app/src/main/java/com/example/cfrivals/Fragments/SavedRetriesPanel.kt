@@ -12,6 +12,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
 import com.example.cfrivals.Models.PracticeProfile
+import com.example.cfrivals.Models.RetryChange
 import com.example.cfrivals.Models.RetryQueue
 import com.example.cfrivals.Models.ReviewOutcome
 import com.example.cfrivals.Models.SavedRetry
@@ -52,6 +53,8 @@ internal class SavedRetriesPanel(
     private val date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
     private var filter = Filter.entries.find { it.name == savedState?.getString("savedFilter") } ?: Filter.ALL
     private var limit = savedState?.getInt("savedLimit", PAGE_SIZE) ?: PAGE_SIZE
+    private var changesOnly = savedState?.getBoolean("savedChangesOnly") == true
+    private var latestRefresh = 0L
     private var dialog: AlertDialog? = null
     private var target: Pair<Int, String>? = null
 
@@ -62,10 +65,17 @@ internal class SavedRetriesPanel(
         binding.browseContests.setOnClickListener { browse() }
         binding.browseTopics.setOnClickListener { topics() }
         binding.refreshSaved.setOnClickListener { refresh() }
+        binding.savedChanges.setOnClickListener {
+            changesOnly = !changesOnly
+            filter = Filter.ALL
+            limit = PAGE_SIZE
+            renderList()
+        }
     }
 
     fun reveal(contestId: Int, index: String) {
         filter = Filter.ALL
+        changesOnly = false
         target = contestId to index
     }
 
@@ -77,6 +87,7 @@ internal class SavedRetriesPanel(
 
     private fun renderList() {
         val items = queue.readForDisplay()
+        renderSummary(items.orEmpty())
         if (items.isNullOrEmpty()) binding.refreshSaved.isVisible = false
         binding.savedEmpty.isVisible = items.isNullOrEmpty()
         binding.savedEmpty.setText(if (items == null) R.string.saved_unreadable else R.string.saved_empty)
@@ -99,6 +110,10 @@ internal class SavedRetriesPanel(
             }
         }
         val ordered = Filter.entries.flatMap { groups[it].orEmpty() }
+        if (changesOnly) {
+            display(ordered.filter { it.latestChange() != null })
+            return
+        }
         if (groups.size == 1) {
             filter = Filter.ALL
             display(ordered)
@@ -120,6 +135,37 @@ internal class SavedRetriesPanel(
             }
         }
         display(choices.getValue(filter))
+    }
+
+    private fun SavedRetry.latestChange() =
+        change?.takeIf { latestRefresh > 0 && lastRefreshAt == latestRefresh }
+
+    private fun renderSummary(items: List<SavedRetry>) {
+        latestRefresh = items.maxOfOrNull { it.lastRefreshAt } ?: 0L
+        val counts = items.mapNotNull { it.latestChange() }.groupingBy { it }.eachCount()
+        if (counts.isEmpty()) changesOnly = false
+        binding.savedSummaryCard.isVisible = latestRefresh > 0
+        binding.savedChanges.isVisible = counts.isNotEmpty()
+        if (latestRefresh <= 0) {
+            binding.savedSummary.text = null
+            return
+        }
+
+        val summary = RetryChange.entries.mapNotNull { change ->
+            val count = counts[change] ?: return@mapNotNull null
+            val label = when (change) {
+                RetryChange.SOLVED -> R.string.saved_count_solved
+                RetryChange.REOPENED -> R.string.saved_count_reopened
+                RetryChange.UNCONFIRMED -> R.string.saved_count_unconfirmed
+                RetryChange.VERIFIED -> R.string.saved_count_verified
+                RetryChange.ATTEMPTED -> R.string.saved_count_attempted
+            }
+            context.getString(label, count)
+        }.joinToString(" · ").ifEmpty { context.getString(R.string.saved_no_changes) }
+        binding.savedSummary.text = context.getString(
+            R.string.saved_summary, date.format(Date(latestRefresh * 1000)), summary
+        )
+        binding.savedChanges.setText(if (changesOnly) R.string.saved_show_all else R.string.saved_show_changes)
     }
 
     private fun display(tasks: List<SavedRetry>) {
@@ -156,13 +202,26 @@ internal class SavedRetriesPanel(
         val open = saved.outcome == ReviewOutcome.OPEN
         val rating = saved.rating?.let { context.getString(R.string.progress_rating, it) }
             ?: context.getString(R.string.progress_unrated)
-        val status = context.getString(if (open) R.string.review_open else R.string.saved_solved)
+        val status = context.getString(when {
+            saved.awaitingAttempt -> R.string.saved_not_tried
+            open -> R.string.review_open
+            else -> R.string.saved_solved
+        })
         val label = if (saved.uncertain) context.getString(R.string.saved_uncertain, status) else status
         row.savedStatus.text = context.getString(R.string.review_rating, label, rating)
         row.savedStatus.setTextColor(when {
             saved.uncertain -> MaterialColors.getColor(row.root, R.attr.app_text_primary)
             open -> MaterialColors.getColor(row.root, R.attr.neon_accent)
             else -> context.getColor(R.color.you_green)
+        })
+        val change = saved.latestChange()
+        row.savedChange.isVisible = change != null
+        if (change != null) row.savedChange.setText(when (change) {
+            RetryChange.SOLVED -> R.string.saved_change_solved
+            RetryChange.REOPENED -> R.string.saved_change_reopened
+            RetryChange.UNCONFIRMED -> R.string.saved_change_unconfirmed
+            RetryChange.VERIFIED -> R.string.saved_change_verified
+            RetryChange.ATTEMPTED -> R.string.saved_change_attempted
         })
         val reason = when {
             saved.challenge -> R.string.saved_level_reason
@@ -171,7 +230,7 @@ internal class SavedRetriesPanel(
         }
         row.savedReason.text = context.getString(reason, saved.roundName)
         row.savedEvidence.text = when {
-            saved.uncertain -> context.getString(R.string.saved_uncertain_hint)
+            saved.uncertain && change != RetryChange.UNCONFIRMED -> context.getString(R.string.saved_uncertain_hint)
             saved.acceptedAt != null -> context.getString(R.string.saved_accepted, date.format(Date(saved.acceptedAt * 1000)))
             else -> null
         }
@@ -206,6 +265,7 @@ internal class SavedRetriesPanel(
     fun saveState(out: Bundle) {
         out.putString("savedFilter", filter.name)
         out.putInt("savedLimit", limit)
+        out.putBoolean("savedChangesOnly", changesOnly)
     }
 
     fun close() {

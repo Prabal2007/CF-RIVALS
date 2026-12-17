@@ -19,6 +19,12 @@
         android:paddingBottom="8dp">
         <TextView android:id="@+id/savedStatus" style="@style/ReviewText" android:textStyle="bold" />
         <TextView android:id="@+id/savedTitle" style="@style/ReviewTitle" />
+        <TextView
+            android:id="@+id/savedChange"
+            style="@style/ReviewText"
+            android:textColor="?attr/neon_accent"
+            android:textStyle="bold"
+            android:visibility="gone" />
         <TextView android:id="@+id/savedReason" style="@style/ReviewText" />
         <TextView android:id="@+id/savedEvidence" style="@style/ReviewText" />
         <TextView android:id="@+id/savedDates" style="@style/ReviewText" />

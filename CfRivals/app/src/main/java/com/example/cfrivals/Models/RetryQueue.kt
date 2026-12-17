@@ -10,7 +10,9 @@ private fun ReviewedProblem.hasEvidenceFor(owner: String) = events.isNotEmpty() 
         it.problem.contestId == problem.contestId && it.problem.index == problem.index
 }
 
-/** The outcome, acceptance and check time are always the last verified record. */
+enum class RetryChange { SOLVED, REOPENED, UNCONFIRMED, VERIFIED, ATTEMPTED }
+
+/** The outcome, acceptance and checkedAt always describe the last verified record. */
 data class SavedRetry(
     val contestId: Int,
     val index: String,
@@ -26,11 +28,27 @@ data class SavedRetry(
     // Existing v1 contest saves have neither flag. A challenge keeps its source
     // after it gains a verified individual attempt and follows practice rules.
     val practice: Boolean = false,
-    val challenge: Boolean = false
+    val challenge: Boolean = false,
+    // A complete import can leave this particular result uncertain. Keep the
+    // import time separate from the last time its outcome was verified.
+    val lastRefreshAt: Long = 0L,
+    val change: RetryChange? = null
 ) {
     internal val awaitingAttempt get() = challenge && !practice
 
     internal fun matches(id: Int, problemIndex: String) = contestId == id && index == problemIndex
+
+    internal fun afterRefresh(previous: SavedRetry, at: Long): SavedRetry {
+        val transition = when {
+            uncertain -> if (previous.uncertain) null else RetryChange.UNCONFIRMED
+            outcome != ReviewOutcome.OPEN && previous.outcome == ReviewOutcome.OPEN -> RetryChange.SOLVED
+            outcome == ReviewOutcome.OPEN && previous.outcome != ReviewOutcome.OPEN -> RetryChange.REOPENED
+            previous.awaitingAttempt && practice -> RetryChange.ATTEMPTED
+            previous.uncertain -> RetryChange.VERIFIED
+            else -> null
+        }
+        return copy(lastRefreshAt = at, change = transition)
+    }
 
     internal fun refreshed(task: ReviewedProblem?, owner: String, now: Long): SavedRetry {
         if (now < checkedAt) return this
@@ -39,11 +57,14 @@ data class SavedRetry(
         ) return copy(uncertain = true)
 
         val acceptance = task.firstInRound ?: task.firstAfter
-        // A missing acceptance is not proof of a rejudge. Require the original ID with a
-        // current final failure before reopening, unless another acceptance still proves a solve.
-        if (acceptance == null && acceptedSubmissionId != null &&
-            task.events.none { it.id == acceptedSubmissionId }
-        ) return copy(uncertain = true)
+        // A rejudge changes the verdict, never the original submission time. Old
+        // saves without an acceptance ID need a fresh acceptance to recover it.
+        if (acceptance == null && outcome != ReviewOutcome.OPEN) {
+            val original = task.events.singleOrNull { it.id == acceptedSubmissionId }
+            if (original == null || original.creationTimeSeconds != acceptedAt ||
+                original.testset != "TESTS" || original.verdict !in finalReviewFailures
+            ) return copy(uncertain = true)
+        }
 
         return copy(
             checkedAt = now,
@@ -164,16 +185,21 @@ class RetryQueue internal constructor(
     ) {
         if (practice != null && !practice.belongsTo(handle, checkedAt)) return
         val items = readForDisplay() ?: return
-        if (items.isEmpty()) return
+        // Store the whole report with the queue in one update. Reject replays
+        // and stale responses even if uncertainty held back a row's checkedAt.
+        if (items.isEmpty() || items.any { checkedAt <= it.lastRefreshAt || checkedAt < it.checkedAt }) return
+        if (practice == null && items.any { it.practice || it.challenge }) return
         val rounds = review.rounds.associateBy { it.id }
         val updated = items.map { saved ->
-            if (saved.practice || saved.challenge) {
-                return@map if (practice == null) saved else saved.refreshedPractice(practice, handle, levels)
+            val refreshed = if (saved.practice || saved.challenge) {
+                saved.refreshedPractice(requireNotNull(practice), handle, levels)
+            } else {
+                // Missing metadata in an unrelated round must not block a verified result.
+                val task = rounds[saved.contestId]?.problems
+                    ?.firstOrNull { it.problem.index == saved.index }
+                saved.refreshed(task, handle, checkedAt)
             }
-            // Missing metadata in an unrelated round must not block a verified result.
-            val task = rounds[saved.contestId]?.problems
-                ?.firstOrNull { it.problem.index == saved.index }
-            saved.refreshed(task, handle, checkedAt)
+            refreshed.afterRefresh(saved, checkedAt)
         }
         if (updated != items) store(key, gson.toJson(updated))
     }
@@ -187,7 +213,9 @@ class RetryQueue internal constructor(
                 items.all {
                     it.contestId > 0 && it.index.isNotBlank() && it.title.isNotBlank() &&
                         it.roundName.isNotBlank() && it.outcome in ReviewOutcome.entries &&
-                        it.savedAt > 0 && it.checkedAt > 0
+                        it.savedAt > 0 && it.checkedAt > 0 && it.lastRefreshAt >= 0 &&
+                        (it.lastRefreshAt == 0L || it.lastRefreshAt >= it.checkedAt) &&
+                        (it.change == null || it.lastRefreshAt > 0)
                 }
             }
         } catch (_: RuntimeException) {
