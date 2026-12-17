@@ -23,9 +23,13 @@ data class SavedRetry(
     val acceptedAt: Long? = null,
     val uncertain: Boolean = false,
     val acceptedSubmissionId: Long? = null,
-    // Earlier v1 records were all saved from the owner's contest review.
-    val practice: Boolean = false
+    // Existing v1 contest saves have neither flag. A challenge keeps its source
+    // after it gains a verified individual attempt and follows practice rules.
+    val practice: Boolean = false,
+    val challenge: Boolean = false
 ) {
+    internal val awaitingAttempt get() = challenge && !practice
+
     internal fun matches(id: Int, problemIndex: String) = contestId == id && index == problemIndex
 
     internal fun refreshed(task: ReviewedProblem?, owner: String, now: Long): SavedRetry {
@@ -50,9 +54,20 @@ data class SavedRetry(
         )
     }
 
-    internal fun refreshedPractice(evidence: PracticeEvidence, owner: String): SavedRetry {
+    internal fun refreshedPractice(evidence: PracticeEvidence, owner: String, levels: LevelHistory?): SavedRetry {
         if (evidence.checkedAt < checkedAt) return this
-        val record = evidence.record(owner, contestId, index) ?: return copy(uncertain = true)
+        val record = evidence.record(owner, contestId, index)
+        if (record == null) {
+            // Missing practice evidence can also mean a provisional verdict or
+            // missing metadata. Only a full-history check can confirm no attempt.
+            if (awaitingAttempt && outcome == ReviewOutcome.OPEN && levels != null) {
+                val problem = Problem(contestId, index, title, rating)
+                if (levels.verifiedNew(owner, problem, evidence.checkedAt) != null) {
+                    return copy(checkedAt = evidence.checkedAt, uncertain = false)
+                }
+            }
+            return copy(uncertain = true)
+        }
         val accepted = record.acceptance
         if (accepted == null && outcome != ReviewOutcome.OPEN) {
             // A vanished acceptance or a later failed attempt cannot establish a rejudge.
@@ -61,6 +76,7 @@ data class SavedRetry(
             ) return copy(uncertain = true)
         }
         return copy(
+            practice = true,
             checkedAt = evidence.checkedAt,
             outcome = when {
                 accepted == null -> ReviewOutcome.OPEN
@@ -118,6 +134,15 @@ class RetryQueue internal constructor(
         ))
     }
 
+    fun saveChallenge(history: LevelHistory, problem: Problem, checkedAt: Long): Boolean {
+        if (!LevelCatalog.contains(problem)) return false
+        val round = history.verifiedNew(handle, problem, checkedAt) ?: return false
+        return insert(SavedRetry(
+            round.id, problem.index, problem.name, round.name?.takeIf { it.isNotBlank() } ?: "#${round.id}",
+            problem.rating, clock(), checkedAt, challenge = true
+        ))
+    }
+
     private fun insert(item: SavedRetry): Boolean {
         val items = readForDisplay() ?: return false
         if (items.any { it.matches(item.contestId, item.index) }) return false
@@ -134,14 +159,16 @@ class RetryQueue internal constructor(
     }
 
     /** Called only after all pages and the contest catalog loaded successfully. */
-    fun reconcile(review: ContestReview, checkedAt: Long, practice: PracticeEvidence? = null) {
+    fun reconcile(
+        review: ContestReview, checkedAt: Long, practice: PracticeEvidence? = null, levels: LevelHistory? = null
+    ) {
         if (practice != null && !practice.belongsTo(handle, checkedAt)) return
         val items = readForDisplay() ?: return
         if (items.isEmpty()) return
         val rounds = review.rounds.associateBy { it.id }
         val updated = items.map { saved ->
-            if (saved.practice) {
-                return@map if (practice == null) saved else saved.refreshedPractice(practice, handle)
+            if (saved.practice || saved.challenge) {
+                return@map if (practice == null) saved else saved.refreshedPractice(practice, handle, levels)
             }
             // Missing metadata in an unrelated round must not block a verified result.
             val task = rounds[saved.contestId]?.problems

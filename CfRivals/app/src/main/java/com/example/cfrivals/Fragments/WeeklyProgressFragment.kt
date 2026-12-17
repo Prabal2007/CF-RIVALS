@@ -36,12 +36,13 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
     private val model: WeeklyProgressViewModel by activityViewModels()
     private var pageEnd: Long? = null
     private var selected: Long? = null
-    private enum class Section { WEEKLY, CONTESTS, SAVED, RATINGS, TOPICS }
+    private enum class Section { WEEKLY, CONTESTS, SAVED, RATINGS, TOPICS, LEVELS }
+    private var levelsPanel: LevelPanel? = null
     private var topicsPanel: TopicPanel? = null
     private val ratingsModel: RatingViewModel by activityViewModels()
     private var ratingsPanel: RatingHistoryPanel? = null
     private var section = Section.WEEKLY
-    private var savedFromTopics = false
+    private var savedFrom: Section? = null
     private var savedPanel: SavedRetriesPanel? = null
     private var reviewPanel: ContestReviewPanel? = null
     private val utc = TimeZone.getTimeZone("UTC")
@@ -54,7 +55,8 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
         pageEnd = savedInstanceState?.takeIf { it.containsKey("end") }?.getLong("end")
         selected = savedInstanceState?.takeIf { it.containsKey("selected") }?.getLong("selected")
         section = Section.entries.getOrNull(savedInstanceState?.getInt("section") ?: 0) ?: Section.WEEKLY
-        savedFromTopics = section == Section.SAVED && savedInstanceState?.getBoolean("savedFromTopics") == true
+        savedFrom = Section.entries.getOrNull(savedInstanceState?.getInt("savedFrom", -1) ?: -1)
+            ?.takeIf { section == Section.SAVED && (it == Section.TOPICS || it == Section.LEVELS) }
         fun select(target: Section) = b.progressTabs.getTabAt(target.ordinal)?.select()
         val ratings = RatingHistoryPanel(b.ratingsPanel, profile, savedInstanceState,
             request = { compare, refresh -> ratingsModel.load(profile, compare, refresh) },
@@ -66,7 +68,7 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
             browse = { select(Section.CONTESTS) }, topics = { select(Section.TOPICS) }, refresh = ::refresh)
         savedPanel = saved
         fun showSaved(contestId: Int, index: String) {
-            savedFromTopics = section == Section.TOPICS
+            savedFrom = section.takeIf { it == Section.TOPICS || it == Section.LEVELS }
             saved.reveal(contestId, index)
             select(Section.SAVED)
         }
@@ -97,6 +99,18 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
                 model.compare(profile, enabled, retry)
             }, refresh = ::refresh)
         topicsPanel = topics
+        val levels = LevelPanel(b.levelsPanel, ownerName, rivalName, profile.demo, savedInstanceState,
+            queue = queue, viewSaved = ::showSaved,
+            compare = { enabled, retry ->
+                viewingRival = false
+                model.compare(profile, enabled, retry)
+            }, refresh = ::refresh)
+        levelsPanel = levels
+        b.weeklyLevels.setOnClickListener {
+            // Anchor earlier chart pages to their last Sunday. The current page ends today.
+            levels.fromWeek(pageEnd?.plus(WEEK))
+            select(Section.LEVELS)
+        }
         val comparison = b.comparison
         comparison.root.isVisible = profile.demo || profile.isPair
         comparison.compareSwitch.text = getString(R.string.weekly_compare, rivalName)
@@ -124,11 +138,12 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
         }
         val back = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
-                if (section == Section.SAVED && savedFromTopics) {
-                    select(Section.TOPICS)
+                if (section == Section.SAVED && savedFrom != null) {
+                    select(requireNotNull(savedFrom))
                     return
                 }
                 if (section == Section.TOPICS && topics.back()) return
+                if (section == Section.LEVELS && levels.back()) return
                 if (section != Section.WEEKLY) {
                     select(Section.WEEKLY)
                     return
@@ -259,6 +274,9 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
             b.statusText.setText(when {
                 showingSaved && state.loading -> R.string.saved_loading
                 showingSaved -> R.string.saved_stale
+                section == Section.LEVELS && state.loading -> R.string.topic_checking
+                section == Section.LEVELS && state.snapshot == null -> R.string.level_error
+                section == Section.LEVELS -> R.string.topic_stale
                 section == Section.TOPICS && state.loading -> R.string.topic_checking
                 section == Section.TOPICS && state.snapshot == null -> R.string.topic_error
                 section == Section.TOPICS -> R.string.topic_stale
@@ -270,6 +288,8 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
                 else -> R.string.progress_stale
             })
             val data = state.snapshot
+            b.levelsPanel.root.isVisible = section == Section.LEVELS && data != null
+            if (section == Section.LEVELS && data != null) levels.render(state)
             b.topicsPanel.root.isVisible = section == Section.TOPICS && data != null
             if (section == Section.TOPICS && data != null) topics.render(state)
             b.roundReview.root.isVisible = reviewing && data != null
@@ -296,7 +316,7 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
         b.progressTabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab) {
                 section = Section.entries[tab.position]
-                if (section != Section.SAVED) savedFromTopics = false
+                if (section != Section.SAVED) savedFrom = null
                 model.state.value?.let { render(it) }
                 if (section == Section.RATINGS) ratings.enter()
                 if (section == Section.CONTESTS) loadStandings()
@@ -329,16 +349,19 @@ class WeeklyProgressFragment : Fragment(R.layout.fragment_progress) {
         pageEnd?.let { outState.putLong("end", it) }
         selected?.let { outState.putLong("selected", it) }
         outState.putInt("section", section.ordinal)
-        outState.putBoolean("savedFromTopics", savedFromTopics)
+        savedFrom?.let { outState.putInt("savedFrom", it.ordinal) }
         outState.putBoolean("viewingRival", viewingRival)
         outState.putBoolean("comparing", model.state.value?.comparison?.enabled == true)
         savedPanel?.saveState(outState)
         reviewPanel?.saveState(outState)
         ratingsPanel?.saveState(outState)
         topicsPanel?.saveState(outState)
+        levelsPanel?.saveState(outState)
     }
 
     override fun onDestroyView() {
+        levelsPanel?.close()
+        levelsPanel = null
         topicsPanel?.close()
         topicsPanel = null
         ratingsPanel = null

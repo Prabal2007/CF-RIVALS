@@ -49,7 +49,7 @@ internal class WeeklyProgressSession(
         if (profile.demo) {
             val now = clock()
             val demo = DemoPractice(now)
-            val snapshot = ProgressSnapshot(weeklyDemo(now), demo.review, now, demo.topics, demo.practice)
+            val snapshot = ProgressSnapshot(weeklyDemo(now), demo.review, now, demo.topics, demo.practice, demo.levels)
             publish(profile, snapshot, null, comparison.enabled)
             return
         }
@@ -62,7 +62,16 @@ internal class WeeklyProgressSession(
         ownerJob = scope.launch {
             try {
                 val submissions = history(handle)
-                val rounds = if (submissions.isEmpty()) null else catalog()
+                // Empty histories can still use a verified challenge. A missing catalog in
+                // that case should not hide the student's known empty graph.
+                val rounds = try {
+                    catalog()
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (error: Exception) {
+                    if (submissions.isNotEmpty() || previous != null) throw error
+                    null
+                }
                 val snapshot = withContext(worker) {
                     val now = clock()
                     ProgressSnapshot(
@@ -72,7 +81,9 @@ internal class WeeklyProgressSession(
                         topics = topics(handle, submissions, rounds.orEmpty(), now),
                         // Tags and official entries are optional. Even untagged practice-only
                         // records can verify a saved problem after a complete import.
-                        practice = PracticeEvidence.from(handle, submissions, rounds.orEmpty(), now)
+                        practice = PracticeEvidence.from(handle, submissions, rounds.orEmpty(), now),
+                        levels = if (rounds == null) LevelHistory(incomplete = true)
+                            else levels(handle, submissions, rounds, now)
                     )
                 }
                 ensureActive()
@@ -93,7 +104,7 @@ internal class WeeklyProgressSession(
         profile: PracticeProfile, snapshot: ProgressSnapshot, rounds: List<Contest>?, enabled: Boolean
     ) {
         // Only a successful owner refresh can reconcile the local queue.
-        onOwner(profile, snapshot)
+        if (profile.demo || !rounds.isNullOrEmpty()) onOwner(profile, snapshot)
         contests = rounds
         cachedRival = null
         state = ProgressLoad(snapshot, comparison = ComparisonLoad(enabled = enabled))
@@ -129,7 +140,8 @@ internal class WeeklyProgressSession(
                     enabled = true,
                     weekly = weeklyRivalDemo(snapshot.checkedAt),
                     topics = demo.topics,
-                    review = demo.review
+                    review = demo.review,
+                    levels = demo.levels
                 )
             )
             return
@@ -140,14 +152,15 @@ internal class WeeklyProgressSession(
         rivalJob = scope.launch {
             try {
                 val submissions = history(handle)
-                // A verified empty owner history needs no catalog until the rival has records.
+                // An empty owner's optional catalog lookup might have failed.
                 val rounds = contests ?: if (submissions.isEmpty()) emptyList() else catalog()
                 val comparison = withContext(worker) {
                     ComparisonLoad(
                         enabled = true,
                         weekly = WeeklyProgress.fromCatalog(handle, submissions, rounds, snapshot.checkedAt, clock()),
                         topics = topics(handle, submissions, rounds, snapshot.checkedAt),
-                        review = rivalReview(handle, submissions, rounds, snapshot.checkedAt)
+                        review = rivalReview(handle, submissions, rounds, snapshot.checkedAt),
+                        levels = levels(handle, submissions, rounds, snapshot.checkedAt)
                     )
                 }
                 ensureActive()
@@ -178,6 +191,16 @@ internal class WeeklyProgressSession(
     } catch (_: RuntimeException) {
         // An unreadable round is not evidence that the rival did not participate.
         ContestReview(emptyList(), incomplete = true)
+    }
+
+    private fun levels(
+        handle: String, submissions: List<Submission>, rounds: List<Contest>, cutoff: Long
+    ): LevelHistory = try {
+        LevelHistory.from(handle, submissions, rounds, cutoff)
+    } catch (cancel: CancellationException) {
+        throw cancel
+    } catch (_: RuntimeException) {
+        LevelHistory(incomplete = true)
     }
 
     private fun topics(

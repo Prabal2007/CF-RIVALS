@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:visibility="gone" android:saveEnabled="false">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="16dp">
+        <LinearLayout android:id="@+id/levelControls" android:orientation="vertical"
+            android:layout_width="match_parent" android:layout_height="wrap_content">
+            <TextView android:id="@+id/levelHeading" style="@style/ReviewTitle"
+                android:layout_marginTop="0dp" android:textSize="26sp" android:text="@string/level_heading" />
+            <TextView android:id="@+id/levelOwner" style="@style/ReviewText" />
+            <TextView style="@style/ReviewText" android:text="@string/level_intro" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/levelBand"
+                style="@style/SavedAction" android:layout_marginTop="8dp" />
+            <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/levelCompare"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:minHeight="48dp" android:textStyle="bold" android:textSize="16sp"
+                android:saveEnabled="false" android:textColor="?attr/app_text_primary" app:switchPadding="12dp" />
+            <TextView android:id="@+id/levelStatus" style="@style/ReviewText"
+                android:accessibilityLiveRegion="polite" android:textColor="?attr/app_text_primary" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/levelRetry"
+                style="@style/ReviewAction" android:text="@string/weekly_compare_retry" />
+            <TextView android:id="@+id/levelDates" style="@style/ReviewTitle" android:textSize="15sp"
+                android:accessibilityLiveRegion="polite" />
+            <LinearLayout android:id="@+id/levelPaging" android:orientation="horizontal"
+                android:layout_width="match_parent" android:layout_height="wrap_content">
+                <com.google.android.material.button.MaterialButton android:id="@+id/levelEarlier"
+                    style="@style/ReviewAction" android:layout_width="0dp" android:layout_weight="1"
+                    android:text="@string/topic_earlier" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/levelLater"
+                    style="@style/ReviewAction" android:layout_width="0dp" android:layout_weight="1"
+                    android:text="@string/topic_later" />
+            </LinearLayout>
+            <com.google.android.material.button.MaterialButton android:id="@+id/levelLatest"
+                style="@style/ReviewAction" android:text="@string/topic_latest" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/levelToday"
+                style="@style/ReviewAction" android:text="@string/level_today" />
+            <TextView android:id="@+id/levelEmpty" style="@style/ReviewText" android:text="@string/level_empty" />
+            <LinearLayout android:id="@+id/levelRows" android:orientation="vertical"
+                android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <TextView android:id="@+id/levelCoverage" style="@style/ReviewText" />
+            <TextView android:id="@+id/levelGuide" style="@style/ReviewText" android:text="@string/level_guide" />
+            <TextView android:id="@+id/levelNext" style="@style/ReviewTitle" android:text="@string/level_next"
+                android:layout_marginTop="18dp" android:textSize="21sp" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/levelDetails" android:orientation="vertical"
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone">
+            <com.google.android.material.button.MaterialButton android:id="@+id/levelBack"
+                style="@style/ReviewAction" android:text="@string/level_back" />
+            <TextView android:id="@+id/levelTitle" style="@style/ReviewTitle" android:textSize="22sp" />
+            <TextView android:id="@+id/levelPeriod" style="@style/ReviewText" />
+            <TextView android:id="@+id/levelSummary" style="@style/RatingLabel" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/levelFilter"
+                style="@style/TopicButton" />
+            <TextView android:id="@+id/levelPage" style="@style/ReviewText" />
+        </LinearLayout>
+        <TextView android:id="@+id/levelNotice" style="@style/ReviewText" android:accessibilityLiveRegion="polite" />
+        <TextView android:id="@+id/levelNoRetry" style="@style/ReviewText" />
+        <LinearLayout android:id="@+id/levelItems" android:orientation="vertical"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <TextView android:id="@+id/levelNoNew" style="@style/ReviewText" />
+        <TextView android:id="@+id/levelSource" style="@style/ReviewText" android:text="@string/level_source" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/levelMore"
+            style="@style/ReviewAction" android:text="@string/topic_more" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/levelFewer"
+            style="@style/ReviewAction" android:text="@string/topic_fewer" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/levelRefresh"
+            style="@style/ReviewAction" android:text="@string/progress_refresh" />
+    </LinearLayout>
+</ScrollView>

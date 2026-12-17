@@ -29,6 +29,9 @@
         <com.google.android.material.tabs.TabItem
             android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="@string/topic_tab" />
+        <com.google.android.material.tabs.TabItem
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/level_tab" />
     </com.google.android.material.tabs.TabLayout>
     <include android:id="@+id/ratingsPanel" layout="@layout/rating_history" />
     <LinearLayout android:id="@+id/loadStatus"
@@ -45,6 +48,7 @@
             android:text="@string/progress_retry" />
     </LinearLayout>
     <include android:id="@+id/topicsPanel" layout="@layout/practice_topics" />
+    <include android:id="@+id/levelsPanel" layout="@layout/practice_levels" />
     <include android:id="@+id/savedPanel" layout="@layout/saved_retries" />
     <include android:id="@+id/roundReview" layout="@layout/contest_review" />
     <ScrollView android:id="@+id/overview" android:layout_width="match_parent"
@@ -85,6 +89,8 @@
                     android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
                     android:text="@string/progress_newer" />
             </LinearLayout>
+            <com.google.android.material.button.MaterialButton android:id="@+id/weeklyLevels"
+                style="@style/ReviewAction" android:text="@string/level_shortcut" />
             <TextView android:id="@+id/weekCoverage" style="@style/ReviewText"
                 android:visibility="gone" />
             <com.google.android.material.button.MaterialButton

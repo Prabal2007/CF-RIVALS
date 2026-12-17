@@ -164,7 +164,11 @@ internal class SavedRetriesPanel(
             open -> MaterialColors.getColor(row.root, R.attr.neon_accent)
             else -> context.getColor(R.color.you_green)
         })
-        val reason = if (saved.practice) R.string.saved_practice_reason else R.string.saved_reason
+        val reason = when {
+            saved.challenge -> R.string.saved_level_reason
+            saved.practice -> R.string.saved_practice_reason
+            else -> R.string.saved_reason
+        }
         row.savedReason.text = context.getString(reason, saved.roundName)
         row.savedEvidence.text = when {
             saved.uncertain -> context.getString(R.string.saved_uncertain_hint)
@@ -177,7 +181,8 @@ internal class SavedRetriesPanel(
             context.getString(R.string.saved_time, date.format(Date(saved.savedAt * 1000))),
             context.getString(R.string.saved_checked, checked)
         ).joinToString("\n")
-        row.openSaved.setText(if (open && !saved.uncertain) R.string.review_retry_task else R.string.review_open_task)
+        val retry = open && !saved.uncertain && !saved.awaitingAttempt
+        row.openSaved.setText(if (retry) R.string.review_retry_task else R.string.review_open_task)
         for (button in listOf(row.openSaved, row.removeSaved)) {
             button.contentDescription = context.getString(R.string.review_action_label, button.text, title)
         }

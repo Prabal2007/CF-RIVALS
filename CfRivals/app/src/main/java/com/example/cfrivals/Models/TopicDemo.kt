@@ -5,12 +5,16 @@ internal class DemoPractice(cutoff: Long, rival: Boolean = false) {
     val review = if (rival) contestRivalDemo(cutoff) else contestDemo(cutoff)
     val topics: TopicHistory
     val practice: PracticeEvidence?
+    val levels: LevelHistory
 
     init {
         val handle = if (rival) "Lin" else "demo"
         val personal = practiceEvents(cutoff, handle, rival)
         val rounds = review.rounds.map { Contest(it.id, "FINISHED", it.name, it.start, it.end - it.start) }
-        val contests = rounds + personal.map { it.problem.contestId }.distinct().map { Contest(it, "FINISHED") }
+        val ids = personal.map { it.problem.contestId } + LevelCatalog.problems.map { it.contestId }
+        val contests = rounds + (ids.toSet() - rounds.map { it.id }.toSet()).map {
+            Contest(it, "FINISHED", "Practice round $it", cutoff - 90 * WeeklyProgress.DAY, 7200)
+        }
         val recorded = review.rounds.flatMap { it.problems }.flatMap { it.events }
         val selected = recorded.mapNotNull { event ->
             val tags = when (event.problem.contestId to event.problem.index) {
@@ -21,6 +25,7 @@ internal class DemoPractice(cutoff: Long, rival: Boolean = false) {
             event.copy(problem = event.problem.copy(tags = tags))
         }
         topics = TopicHistory.from(handle, personal + selected, contests, cutoff)
+        levels = LevelHistory.from(handle, personal + recorded, contests, cutoff)
         practice = if (rival) null else PracticeEvidence.from(handle, personal + recorded, contests, cutoff)
     }
 }
@@ -55,5 +60,6 @@ private fun practiceEvents(cutoff: Long, handle: String, rival: Boolean): List<S
     practice(Problem(474, "B", "Worms", 1200, listOf("binary search")), ago(38), ago(34))
     practice(Problem(492, "B", "Vanya and Lanterns", 1200, listOf("binary search", "sortings")), ago(46), ago(44))
     practice(Problem(617, "A", "Elephant", 800, listOf("math")), ago(51), null)
+    if (!rival) practice(Problem(158, "B", "Taxi", 1100, listOf("greedy")), ago(17), ago(16))
     return events
 }

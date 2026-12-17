@@ -1,0 +1,36 @@
+<resources>
+    <string name="level_tab">Levels</string>
+    <string name="level_shortcut">Compare practice levels</string>
+    <string name="level_heading">Practice levels</string>
+    <string name="level_intro">How many problems did you solve within seven days of your first attempt?</string>
+    <string name="level_pair">%1$d and %2$d</string>
+    <string name="level_change">Change levels · %1$s</string>
+    <string name="level_select">Choose two levels</string>
+    <string name="level_range">%1$d–%2$d</string>
+    <string name="level_date">%1$s – %2$s UTC</string>
+    <string name="level_coverage">Some attempts could not be verified. Counts may be incomplete.</string>
+    <string name="level_unrated">%1$s · %2$d without a verified rating, excluded here.</string>
+    <string name="level_empty">No matching first attempts. Choose different levels or another period.</string>
+    <string name="level_none">No verified attempts</string>
+    <string name="level_ratio">%1$d of %2$d in 7 days</string>
+    <string name="level_tried">%1$d tried · %2$d open now</string>
+    <string name="level_small">Small sample</string>
+    <string name="level_guide">Tap a row for problems. Fewer than five completed observations is a small sample. Recent attempts stay pending for seven days, even after a solve.</string>
+    <string name="level_next">Choose a problem</string>
+    <string name="level_source">New tasks come from a short list rated on 16 Dec 2026. We check all your attempts before suggesting one.</string>
+    <string name="level_retry">Retry · %1$d</string>
+    <string name="level_new">New challenge · %1$d</string>
+    <string name="level_reason_retry">Your most recent verified open problem at this level in the selected period.</string>
+    <string name="level_reason_new">One level higher. No previous attempt in your imported history.</string>
+    <string name="level_no_retry">No verified open problem at %1$d in this period.</string>
+    <string name="level_no_new">No new %1$d problem could be verified from the shortlist. Try another level.</string>
+    <string name="level_back">Back to levels</string>
+    <string name="level_unknown_now">Current result unverified</string>
+    <string name="level_error">Could not load practice levels. Please retry.</string>
+    <string name="level_today">Last 28 days</string>
+    <string name="level_solved">Within 7 days</string>
+    <string name="level_missed">No solve within 7 days</string>
+    <string name="level_current">Open now</string>
+    <string name="level_mature">Completed observations</string>
+    <string name="level_outcome_pending">7-day result pending</string>
+</resources>
