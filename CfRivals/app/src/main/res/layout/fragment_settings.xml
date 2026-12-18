@@ -68,48 +68,63 @@
                     android:textColor="?attr/app_text_secondary"
                     android:textSize="15sp" />
 
-                <!-- Your handle -->
+                <TextView
+                    android:id="@+id/ownerLabel"
+                    style="@style/PracticeFieldLabel"
+                    android:labelFor="@+id/editUserHandle"
+                    android:text="@string/required_owner" />
+
                 <com.google.android.material.textfield.TextInputLayout
                     android:id="@+id/userHandle"
                     style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="14dp"
-                    android:hint="Your CF Handle"
+                    app:hintEnabled="false"
+                    app:errorTextColor="?attr/colorError"
                     app:boxStrokeColor="@color/handle_outline"
-                    app:hintTextColor="?attr/neon_accent"
                     app:startIconDrawable="@drawable/ic_avatar"
                     app:startIconTint="?attr/neon_accent">
 
                     <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/editUserHandle"
+                        android:id="@id/editUserHandle"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:inputType="textNoSuggestions"
-                        android:maxLines="1"
+                        android:imeOptions="actionNext"
+                        android:nextFocusForward="@+id/editRivalHandle"
+                        android:singleLine="true"
+                        android:minHeight="56dp"
                         android:textColor="?attr/app_text_primary"
                         android:textColorHint="?attr/app_text_secondary" />
 
                 </com.google.android.material.textfield.TextInputLayout>
 
-                <!-- Rival handle -->
+                <TextView
+                    android:id="@+id/rivalLabel"
+                    style="@style/PracticeFieldLabel"
+                    android:labelFor="@id/editRivalHandle"
+                    android:text="@string/optional_rival" />
+
                 <com.google.android.material.textfield.TextInputLayout
                     android:id="@+id/rivalHandle"
                     style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:hint="@string/optional_rival"
+                    app:hintEnabled="false"
+                    app:errorTextColor="?attr/colorError"
                     app:boxStrokeColor="@color/handle_outline"
-                    app:hintTextColor="?attr/neon_accent"
                     app:startIconDrawable="@drawable/ic_avatar"
                     app:startIconTint="?attr/neon_accent">
 
                     <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/editRivalHandle"
+                        android:id="@id/editRivalHandle"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:inputType="textNoSuggestions"
-                        android:maxLines="1"
+                        android:imeOptions="actionDone"
+                        android:singleLine="true"
+                        android:minHeight="56dp"
                         android:textColor="?attr/app_text_primary"
                         android:textColorHint="?attr/app_text_secondary" />
 
@@ -119,9 +134,19 @@
 
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Primary action -->
+        <TextView
+            android:id="@+id/practiceStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:accessibilityLiveRegion="polite"
+            android:textColor="?attr/colorError"
+            android:textSize="15sp"
+            android:visibility="gone" />
+
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnSave"
+            android:accessibilityLiveRegion="polite"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:minHeight="56dp"
