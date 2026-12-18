@@ -4,7 +4,9 @@ import com.example.cfrivals.Models.*
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
@@ -43,6 +45,46 @@ class WeeklyProgressSessionTest {
     )
 
     @After fun release() = scope.cancel()
+
+    @Test fun endingPracticeDiscardsLateOwnerResultsBeforeTheyCanUpdateSavedRetries() {
+        session.load(pair)
+        session.compare(pair, true)
+        val pending = CompletableDeferred<List<Submission>>()
+        // Simulate an upstream reader returning a final page after cancellation.
+        respond = { withContext(NonCancellable) { pending.await() } }
+        session.load(pair, refresh = true)
+        assertTrue(state.loading)
+        session.clearSession()
+        assertEquals(ProgressLoad(), state)
+
+        respond = { emptyList() }
+        session.load(PracticeProfile("Bo"))
+        val next = state
+        assertTrue(next.snapshot!!.weekly.weeks.isEmpty())
+        pending.complete(listOf(ac("Ada", monday)))
+        assertSame(next, state)
+        assertEquals(listOf("Ada", "Bo"), reconciled)
+        assertEquals(2, catalogs)
+    }
+
+    @Test fun clearingPracticeCancelsRivalAndRequiresFreshReadsEvenForTheSameHandle() {
+        session.load(pair)
+        session.compare(pair, true)
+        val pending = CompletableDeferred<List<Submission>>()
+        var stopped = false
+        respond = { try { pending.await() } finally { stopped = true } }
+        session.compare(pair, true, refresh = true)
+        assertTrue(state.comparison.loading)
+        session.clearSession()
+        assertTrue(stopped)
+        assertEquals(ProgressLoad(), state)
+        respond = { emptyList() }
+        session.load(pair)
+        session.compare(pair, true)
+        assertEquals(listOf("Ada", "Lin", "Lin", "Ada", "Lin"), reads)
+        assertTrue(state.snapshot!!.weekly.weeks.isEmpty())
+        assertTrue(state.comparison.weekly!!.weeks.isEmpty())
+    }
 
     @Test fun ownerPracticeEvidenceSurvivesMissingTagsRivalSolvesAndAnInterruptedRefresh() {
         val attempt = ac("Ada", monday - 100).copy(verdict = "WRONG_ANSWER")

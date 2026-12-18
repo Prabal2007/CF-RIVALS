@@ -30,6 +30,17 @@ internal class WeeklyProgressSession(
             onState(value)
         }
 
+    fun clearSession() {
+        ownerJob?.cancel()
+        rivalJob?.cancel()
+        ownerJob = null
+        rivalJob = null
+        active = null
+        contests = null
+        cachedRival = null
+        state = ProgressLoad()
+    }
+
     fun load(profile: PracticeProfile, refresh: Boolean = false) {
         val sameOwner = active?.demo == profile.demo && active?.handle == profile.handle
         val changed = active != profile
@@ -62,6 +73,7 @@ internal class WeeklyProgressSession(
         ownerJob = scope.launch {
             try {
                 val submissions = history(handle)
+                ensureActive()
                 // Empty histories can still use a verified challenge. A missing catalog in
                 // that case should not hide the student's known empty graph.
                 val rounds = try {
@@ -152,6 +164,7 @@ internal class WeeklyProgressSession(
         rivalJob = scope.launch {
             try {
                 val submissions = history(handle)
+                ensureActive()
                 // An empty owner's optional catalog lookup might have failed.
                 val rounds = contests ?: if (submissions.isEmpty()) emptyList() else catalog()
                 val comparison = withContext(worker) {

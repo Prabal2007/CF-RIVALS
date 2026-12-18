@@ -48,6 +48,8 @@ class WeeklyProgressViewModel(application: Application) : AndroidViewModel(appli
         onState = { result.value = it }
     )
 
+    fun clearSession() = session.clearSession()
+
     fun load(profile: PracticeProfile, refresh: Boolean = false) = session.load(profile, refresh)
 
     fun compare(profile: PracticeProfile, enabled: Boolean, refresh: Boolean = false) =

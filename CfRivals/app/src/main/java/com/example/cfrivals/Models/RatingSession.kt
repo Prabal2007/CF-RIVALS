@@ -47,14 +47,25 @@ internal class RatingSession(
     private var contests = emptyList<Contest>()
     private var checkedCatalog = false
 
+    private fun reset() {
+        owner?.stop()
+        rival?.stop()
+        owner = null
+        rival = null
+        comparing = false
+        contests = emptyList()
+        checkedCatalog = false
+    }
+
+    fun clearSession() {
+        reset()
+        onState(RatingScreen(RatingLoad("")))
+    }
+
     fun load(profile: PracticeProfile, compare: Boolean, refresh: Boolean = false) {
         val handle = profile.handle.orEmpty().trim()
         if (profile.demo || handle.isEmpty() || owner?.handle != handle) {
-            owner?.stop()
-            rival?.stop()
-            owner = null
-            rival = null
-            checkedCatalog = false
+            reset()
         }
         if (profile.demo) return onState(ratingDemo(compare))
         if (handle.isEmpty()) return onState(RatingScreen(RatingLoad(handle, failed = true)))

@@ -5,7 +5,9 @@ import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
@@ -31,6 +33,27 @@ class RatingSessionTest {
     private fun row(handle: String) = RatingChange(7, "Cup", handle, 10, 150, 1342, 1317)
 
     @After fun release() = scope.cancel()
+
+    @Test fun clearingSessionDropsBothSeriesAndRejectsALateCatalogEvenForTheSameHandle() {
+        session.load(pair, true)
+        assertEquals(100L, state.owner.events!!.single().dateSeconds)
+        val pending = CompletableDeferred<List<Contest>>()
+        catalog = { withContext(NonCancellable) { pending.await() } }
+        session.load(pair, true, refresh = true)
+        assertTrue(state.owner.loading && state.rival!!.loading)
+        session.clearSession()
+        val cleared = state
+        assertEquals(RatingScreen(RatingLoad("")), cleared)
+        pending.complete(rounds)
+        assertSame(cleared, state)
+
+        catalog = { throw IOException("offline") }
+        session.load(pair, true)
+        assertTrue(state.owner.events!!.single().updateDate)
+        assertTrue(state.rival!!.events!!.single().updateDate)
+        assertEquals(listOf("Ada", "Lin", "Ada", "Lin", "Ada", "Lin"), reads)
+        assertEquals(3, catalogs)
+    }
 
     @Test fun onlyRequestsTheSelectedHandlesAndSharesOneCatalogAcrossPendingLoads() {
         val pending = CompletableDeferred<List<Contest>>()

@@ -1,0 +1,19 @@
+<resources>
+    <string name="session_demo">Offline demo</string>
+    <string name="session_owner">Current session · %1$s</string>
+    <string name="session_keep_hint">Ending clears both handles. Anyone who enters your public handle here can see your saved retries and practice level. Remove them before sharing this device.</string>
+    <string name="session_demo_hint">Ending the demo clears both handle fields. Demo retries and levels stay separate from real profiles.</string>
+    <string name="session_end">End session</string>
+    <string name="session_remove">Remove data and end session</string>
+    <string name="session_remove_title">Remove data?</string>
+    <string name="session_remove_detail">%1$s\n\nThis permanently removes this handle’s saved retries and practice level from this device. Both fields will clear. Other profiles and Codeforces stay unchanged.</string>
+    <string name="session_remove_demo">Offline demo\n\nThis permanently removes only the demo retries and practice level. Both handle fields will clear. All real profiles keep their saved data.</string>
+    <style name="SessionDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorSurfaceContainerHigh">?attr/app_card</item>
+        <item name="colorOnSurfaceVariant">?attr/app_text_primary</item>
+        <item name="colorPrimary">@color/on_accent_container</item>
+    </style>
+    <string name="session_confirm">Remove and end</string>
+    <string name="session_ending">Ending session…</string>
+    <string name="session_failed">Could not finish. Some changes may already be saved. Try again before sharing this device.</string>
+</resources>

@@ -17,6 +17,8 @@ internal class RatingViewModel : ViewModel() {
         onState = { result.value = it }
     )
 
+    fun clearSession() = session.clearSession()
+
     fun load(profile: PracticeProfile, compare: Boolean, refresh: Boolean = false) =
         session.load(profile, compare, refresh)
 }
