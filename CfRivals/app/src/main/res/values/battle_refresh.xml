@@ -1,0 +1,19 @@
+<resources>
+    <string name="battle_title">Catch up</string>
+    <string name="battle_pair">Solved by %1$s and still open for %2$s.</string>
+    <string name="battle_pair_empty">You’ve solved every problem on your rival’s list.</string>
+    <string name="battle_last_empty">Your previous list was empty.</string>
+    <string name="battle_loading">Loading history…</string>
+    <string name="battle_refreshing">Refreshing… Previous list shown.</string>
+    <string name="battle_first_failed">Couldn’t load history. Check your connection.</string>
+    <string name="battle_failed">Refresh failed. Previous list shown.</string>
+    <string name="battle_first_cancelled">Load cancelled.</string>
+    <string name="battle_cancelled">Cancelled. Previous list shown.</string>
+    <string name="battle_refresh">Refresh</string>
+    <string name="battle_retry">Retry</string>
+    <string name="battle_cancel">Cancel</string>
+    <plurals name="battle_total">
+        <item quantity="one">%1$d problem</item>
+        <item quantity="other">%1$d problems</item>
+    </plurals>
+</resources>

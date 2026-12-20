@@ -18,6 +18,6 @@
     <string name="checking_handles">Checking handles…</string>
     <string name="unfinished_title">Unfinished problems</string>
     <string name="sample_subtitle">Offline demo · Sample attempts from finished contests. Tap a problem to open it on Codeforces.</string>
-    <string name="solo_subtitle">Individual attempts by %1$s in finished regular contests with no accepted submission. Tap a problem to retry.</string>
-    <string name="solo_no_problems">No unfinished problems found in your eligible attempts. After your next contest, pull to refresh.</string>
+    <string name="solo_subtitle">Unsolved individual attempts by %1$s in finished regular contests.</string>
+    <string name="solo_no_problems">No unfinished problems found. Refresh after your next contest.</string>
 </resources>

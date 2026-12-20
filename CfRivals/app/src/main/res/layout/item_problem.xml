@@ -6,6 +6,8 @@
 
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:focusable="true"
+    android:clickable="true"
     android:layout_marginHorizontal="4dp"
     android:layout_marginVertical="5dp"
 
@@ -62,7 +64,7 @@
             android:layout_marginStart="12dp"
             android:importantForAccessibility="no"
             android:padding="6dp"
-            android:src="@android:drawable/ic_menu_send"
+            android:src="@drawable/ic_open_problem"
             app:tint="?attr/neon_accent" />
 
     </LinearLayout>

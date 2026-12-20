@@ -1,136 +1,140 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout
+<androidx.coordinatorlayout.widget.CoordinatorLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?attr/app_background"
-    android:padding="20dp">
+    android:background="?attr/app_background">
 
-    <!-- Screen title -->
-    <TextView
-        android:id="@+id/lblCatchUp"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="Problems to Catch Up"
-        android:textColor="?attr/app_text_primary"
-        android:textSize="28sp"
-        android:textStyle="bold"
-        android:fontFamily="sans-serif-black"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
-
-    <!-- Screen description -->
-    <TextView
-        android:id="@+id/txtBattleSubtitle"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:text="Problems your rival has solved that you haven't yet."
-        android:textColor="?attr/app_text_secondary"
-        android:textSize="14sp"
-        android:lineSpacingExtra="2dp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/lblCatchUp" />
-
-    <!-- Divider -->
-    <com.google.android.material.divider.MaterialDivider
-        android:id="@+id/dvDivider"
+    <com.google.android.material.appbar.AppBarLayout
+        android:id="@+id/battleHeader"
         android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:layout_marginTop="16dp"
-        app:dividerColor="?attr/app_border"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/txtBattleSubtitle" />
+        android:layout_height="wrap_content"
+        android:keyboardNavigationCluster="false"
+        android:touchscreenBlocksFocus="false"
+        android:background="?attr/app_background"
+        android:stateListAnimator="@null"
+        app:elevation="0dp">
 
-    <!-- Problems list -->
-    <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
-        android:id="@+id/swipeRefresh"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:layout_marginTop="12dp"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/dvDivider">
-
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/rvNotSolved"
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:clipToPadding="false"
-            android:paddingTop="4dp"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            android:paddingTop="16dp"
             android:paddingBottom="12dp"
-            android:scrollbars="vertical"
-            tools:listitem="@layout/item_problem" />
+            app:layout_scrollFlags="scroll|enterAlways">
 
-    </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+            <TextView
+                android:id="@+id/lblCatchUp"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/battle_title"
+                android:textColor="?attr/app_text_primary"
+                android:textSize="22sp"
+                android:textStyle="bold" />
 
-    <!-- Loading state -->
-    <ProgressBar
-        android:id="@+id/progressBar"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:indeterminate="true"
-        android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="@id/swipeRefresh"
-        app:layout_constraintEnd_toEndOf="@id/swipeRefresh"
-        app:layout_constraintStart_toStartOf="@id/swipeRefresh"
-        app:layout_constraintTop_toTopOf="@id/swipeRefresh" />
+            <TextView
+                android:id="@+id/txtBattleSubtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textColor="?attr/app_text_secondary"
+                android:textSize="14sp" />
+        </LinearLayout>
 
-    <!-- Empty state -->
-    <TextView
-        android:id="@+id/txtEmptyState"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="24dp"
-        android:gravity="center"
-        android:text="You're all caught up!\nNo problems to catch up with your rival."
-        android:textAlignment="center"
-        android:textColor="?attr/app_text_secondary"
-        android:textSize="16sp"
-        android:lineSpacingExtra="4dp"
-        android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="@id/swipeRefresh"
-        app:layout_constraintEnd_toEndOf="@id/swipeRefresh"
-        app:layout_constraintStart_toStartOf="@id/swipeRefresh"
-        app:layout_constraintTop_toTopOf="@id/swipeRefresh" />
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/battleControls"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginBottom="6dp"
+            android:visibility="gone"
+            app:cardBackgroundColor="?attr/app_card"
+            app:cardCornerRadius="14dp"
+            app:cardElevation="0dp"
+            app:strokeColor="?attr/app_border"
+            app:strokeWidth="1dp"
+            tools:visibility="visible">
 
-    <!-- Error state -->
-    <TextView
-        android:id="@+id/txtErrorState"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="24dp"
-        android:gravity="center"
-        android:textAlignment="center"
-        android:textColor="?attr/colorError"
-        android:textSize="16sp"
-        android:lineSpacingExtra="4dp"
-        android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="@id/swipeRefresh"
-        app:layout_constraintEnd_toEndOf="@id/swipeRefresh"
-        app:layout_constraintStart_toStartOf="@id/swipeRefresh"
-        app:layout_constraintTop_toTopOf="@id/swipeRefresh" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:paddingStart="16dp"
+                android:paddingEnd="8dp"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp"
+                android:orientation="horizontal">
 
-    <!-- Retry action -->
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/btnRetry"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:minHeight="48dp"
-        android:text="Retry"
-        android:textColor="?attr/colorOnPrimary"
-        android:textStyle="bold"
-        android:visibility="gone"
-        app:backgroundTint="?attr/neon_accent"
-        app:cornerRadius="12dp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/txtErrorState" />
+                <TextView
+                    android:id="@+id/battleStatus"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="8dp"
+                    android:accessibilityLiveRegion="polite"
+                    android:textColor="?attr/app_text_primary"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    tools:text="12 problems" />
 
-</androidx.constraintlayout.widget.ConstraintLayout>
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnRetry"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="@string/battle_refresh"
+                    app:cornerRadius="12dp" />
+            </LinearLayout>
+
+            <com.google.android.material.progressindicator.LinearProgressIndicator
+                android:id="@+id/progressBar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom"
+                android:layout_marginHorizontal="12dp"
+                android:importantForAccessibility="no"
+                android:indeterminate="true"
+                android:visibility="invisible"
+                app:indicatorColor="?attr/neon_accent"
+                app:trackColor="?attr/colorPrimaryContainer" />
+        </com.google.android.material.card.MaterialCardView>
+    </com.google.android.material.appbar.AppBarLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        app:layout_behavior="@string/appbar_scrolling_view_behavior">
+
+        <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+            android:id="@+id/swipeRefresh"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rvNotSolved"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="12dp"
+                android:scrollbars="vertical"
+                tools:listitem="@layout/item_problem" />
+        </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+
+        <TextView
+            android:id="@+id/txtEmptyState"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_margin="24dp"
+            android:gravity="center"
+            android:textColor="?attr/app_text_secondary"
+            android:textSize="16sp"
+            android:visibility="gone" />
+    </FrameLayout>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

@@ -5,54 +5,98 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.cfrivals.Adapter.ProblemAdapter
 import com.example.cfrivals.Models.BattleLogViewModel
+import com.example.cfrivals.Models.BattlePhase
 import com.example.cfrivals.Models.PracticeProfile
 import com.example.cfrivals.Models.PracticeState
+import com.example.cfrivals.Models.Problem
 import com.example.cfrivals.R
 import com.example.cfrivals.databinding.FragmentBattleLogBinding
+import com.google.android.material.color.MaterialColors
 
 class BattleLogFragment : Fragment() {
     private val model: BattleLogViewModel by viewModels()
+    internal var loader: (suspend (PracticeProfile, Boolean) -> List<Problem>)? = null
 
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View =
         FragmentBattleLogBinding.inflate(inflater, container, false).root
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val binding = FragmentBattleLogBinding.bind(view)
         val prefs = requireContext().getSharedPreferences("CF_PREFS", Context.MODE_PRIVATE)
         val profile = PracticeProfile.read(prefs)
-        if (!profile.isPair) {
-            binding.lblCatchUp.setText(R.string.unfinished_title)
-            binding.txtBattleSubtitle.text = if (profile.demo) getString(R.string.sample_subtitle)
-                else getString(R.string.solo_subtitle, profile.handle)
-            binding.txtEmptyState.setText(R.string.solo_no_problems)
-        }
-        binding.rvNotSolved.layoutManager = LinearLayoutManager(requireContext())
-        binding.swipeRefresh.isEnabled = profile.isReady && !profile.demo
-        binding.swipeRefresh.setOnRefreshListener { model.load(profile, refresh = true) }
-        binding.btnRetry.setOnClickListener { model.load(profile, refresh = true) }
+        ViewCompat.setAccessibilityHeading(binding.lblCatchUp, true)
         if (!profile.isReady) {
             binding.txtEmptyState.setText(R.string.enter_one_handle)
             binding.txtEmptyState.isVisible = true
+            binding.swipeRefresh.isEnabled = false
             return
         }
-        model.state.observe(viewLifecycleOwner) { state ->
-            val problems = (state as? PracticeState.Ready)?.problems
-            val error = (state as? PracticeState.Failed)?.message
-            binding.progressBar.isVisible = state == PracticeState.Loading && !binding.swipeRefresh.isRefreshing
-            if (state != PracticeState.Loading) binding.swipeRefresh.isRefreshing = false
-            binding.txtEmptyState.isVisible = problems?.isEmpty() == true
-            binding.rvNotSolved.isVisible = !problems.isNullOrEmpty()
-            if (problems != null) binding.rvNotSolved.adapter = ProblemAdapter(problems)
-            binding.txtErrorState.text = error
-            binding.txtErrorState.isVisible = error != null
-            binding.btnRetry.isVisible = error != null
+        if (!profile.isPair) binding.lblCatchUp.setText(R.string.unfinished_title)
+        binding.txtBattleSubtitle.text = when {
+            profile.demo -> getString(R.string.sample_subtitle)
+            profile.isPair -> getString(R.string.battle_pair, profile.rival, profile.handle)
+            else -> getString(R.string.solo_subtitle, profile.handle)
         }
+        binding.rvNotSolved.layoutManager = LinearLayoutManager(requireContext())
+        binding.battleControls.isVisible = !profile.demo
+        binding.swipeRefresh.setOnRefreshListener {
+            // The fixed progress indicator leaves the top row available while loading.
+            binding.swipeRefresh.isRefreshing = false
+            model.load(profile, refresh = true)
+        }
+        binding.btnRetry.setOnClickListener {
+            if (model.state.value?.phase == BattlePhase.LOADING) model.cancel()
+            else model.load(profile, refresh = true)
+        }
+        loader?.let { model.loader = it }
         model.load(profile)
+        var displayed: List<Problem>? = null
+        model.state.observe(viewLifecycleOwner) { state ->
+            if (state.profile != profile) return@observe
+            val problems = state.problems
+            // Keep the same adapter on refresh, cancellation and failure to preserve scroll and focus.
+            if (displayed !== problems) {
+                binding.rvNotSolved.adapter = problems?.let { ProblemAdapter(it, showId = true) }
+                displayed = problems
+            }
+            binding.rvNotSolved.isVisible = !problems.isNullOrEmpty()
+            binding.txtEmptyState.isVisible = problems?.isEmpty() == true
+            binding.txtEmptyState.setText(when {
+                state.phase != BattlePhase.READY -> R.string.battle_last_empty
+                profile.isPair -> R.string.battle_pair_empty
+                else -> R.string.solo_no_problems
+            })
+            val loading = state.phase == BattlePhase.LOADING
+            binding.swipeRefresh.isEnabled = !profile.demo && !loading
+            if (!profile.demo) renderControls(binding, state)
+        }
+    }
+
+    private fun renderControls(binding: FragmentBattleLogBinding, state: PracticeState) {
+        val previous = state.problems != null
+        binding.progressBar.isVisible = state.phase == BattlePhase.LOADING
+        binding.btnRetry.setText(when (state.phase) {
+            BattlePhase.LOADING -> R.string.battle_cancel
+            BattlePhase.READY -> R.string.battle_refresh
+            BattlePhase.FAILED, BattlePhase.CANCELLED -> R.string.battle_retry
+        })
+        val color = if (state.phase == BattlePhase.FAILED) androidx.appcompat.R.attr.colorError else R.attr.app_text_primary
+        binding.battleStatus.setTextColor(MaterialColors.getColor(binding.root, color))
+        binding.battleStatus.text = when (state.phase) {
+            BattlePhase.LOADING -> getString(if (previous) R.string.battle_refreshing else R.string.battle_loading)
+            BattlePhase.FAILED -> getString(if (previous) R.string.battle_failed else R.string.battle_first_failed)
+            BattlePhase.CANCELLED -> getString(if (previous) R.string.battle_cancelled else R.string.battle_first_cancelled)
+            BattlePhase.READY -> {
+                val count = requireNotNull(state.problems).size
+                resources.getQuantityString(R.plurals.battle_total, count, count)
+            }
+        }
     }
 }
