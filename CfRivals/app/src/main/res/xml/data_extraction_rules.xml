@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
+    <!-- Android evaluates each transfer mode independently. Keep both in sync. -->
     <cloud-backup>
-        <exclude domain="sharedpref" path="saved_retries.xml" />
+        <include domain="sharedpref" path="display_preferences.xml" />
     </cloud-backup>
     <device-transfer>
-        <exclude domain="sharedpref" path="saved_retries.xml" />
+        <include domain="sharedpref" path="display_preferences.xml" />
     </device-transfer>
 </data-extraction-rules>
