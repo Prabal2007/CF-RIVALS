@@ -4,6 +4,9 @@ import com.example.cfrivals.Api.CodeforcesApi
 import com.example.cfrivals.Api.CodeforcesClient
 import com.example.cfrivals.Models.BattleLogSession
 import com.example.cfrivals.Models.BattlePhase
+import com.example.cfrivals.Models.BattleResult
+import com.example.cfrivals.Models.PairedSnapshot
+import com.example.cfrivals.Models.PairedSolves
 import com.example.cfrivals.Models.CFResponse
 import com.example.cfrivals.Models.CFSessionCache
 import com.example.cfrivals.Models.Contest
@@ -42,7 +45,7 @@ class BattleLogSessionTest {
     private var read: suspend (PracticeProfile, Boolean) -> List<Problem> = { _, _ -> listOf(a) }
     private val session = BattleLogSession(scope, { profile, refresh ->
         calls.add(profile to refresh)
-        read(profile, refresh)
+        BattleResult(read(profile, refresh))
     }, { emitted.add(it) })
 
     @After fun release() {
@@ -143,7 +146,10 @@ class BattleLogSessionTest {
 
     private fun useClient() {
         val client = CodeforcesClient(object : CodeforcesApi {
-            override suspend fun getUsers(handles: String): Response<CFResponse<User>> = error("Unexpected")
+            override suspend fun getUsers(handles: String): Response<CFResponse<User>> {
+                assertEquals("Ada;Lin", handles)
+                return Response.success(CFResponse("OK", listOf(User("Ada", 1200, "", ""), User("Lin", 1300, "", ""))))
+            }
             override suspend fun getRatingChanges(handle: String): Response<CFResponse<RatingChange>> = error("Unexpected")
             override suspend fun getContests(gym: Boolean): Response<CFResponse<Contest>> {
                 check(!gym)
@@ -154,7 +160,7 @@ class BattleLogSessionTest {
                 return Response.success(CFResponse("OK", page(handle, from, count)))
             }
         }, minIntervalMillis = 0)
-        read = { profile, refresh -> readBattleLog(profile, refresh, client, Dispatchers.Unconfined) }
+        read = { profile, refresh -> readBattleLog(profile, refresh, client, Dispatchers.Unconfined).problems }
     }
 
     @Test fun pageElevenFailureAndChangedVerdictKeepTheListUntilCompleteRetry() {
@@ -186,11 +192,14 @@ class BattleLogSessionTest {
 
     @Test fun freshPairRequiresBothHistoriesAndCancellationCannotOverwriteHomeCache() {
         useClient()
-        val owner = listOf(attempt(1, a, "OK"))
-        val rival = listOf(attempt(2, a, "OK"), attempt(3, b, "OK"))
-        CFSessionCache.saveSubmissions("Ada", "Lin", owner, rival)
-        CFSessionCache.myUser = User("Ada", 1200, "", "")
-        CFSessionCache.rivalUser = User("Lin", 1300, "", "")
+        val rival = listOf(a, b).mapIndexed { i, task ->
+            Submission((i+2).toLong(), "OK", task, SubmissionParty("PRACTICE", listOf(PartyMember("Lin")), null),
+                100, "TESTS", 4)
+        }
+        val snapshot = PairedSnapshot(
+        User("Ada", 1200, "", ""), User("Lin", 1300, "", ""), PairedSolves(1, 2, listOf(b))
+        )
+        CFSessionCache.save(snapshot)
         session.load(pair)
         assertTrue(pages.isEmpty())
         assertEquals(listOf(b), state.problems)
@@ -199,8 +208,7 @@ class BattleLogSessionTest {
         page = { handle, _, _ -> if (handle == "Ada") emptyList() else throw IOException() }
         session.load(pair, refresh = true)
         assertSame(verified, state.problems)
-        assertSame(owner, CFSessionCache.mySubmissions)
-        assertSame(rival, CFSessionCache.rivalSubmissions)
+        assertSame(snapshot, CFSessionCache.get("Ada", "Lin"))
 
         val slow = CompletableDeferred<List<Submission>>()
         page = { handle, _, _ ->
@@ -212,14 +220,12 @@ class BattleLogSessionTest {
         slow.complete(emptyList())
         assertEquals(BattlePhase.CANCELLED, state.phase)
         assertSame(verified, state.problems)
-        assertSame(owner, CFSessionCache.mySubmissions)
-        assertSame(rival, CFSessionCache.rivalSubmissions)
+        assertSame(snapshot, CFSessionCache.get("Ada", "Lin"))
 
         page = { handle, _, _ -> if (handle == "Ada") emptyList() else rival }
         session.load(pair, refresh = true)
         assertEquals(listOf(a, b), state.problems)
-        assertEquals(emptyList<Submission>(), CFSessionCache.mySubmissions)
-        assertEquals(rival, CFSessionCache.rivalSubmissions)
+        assertEquals(PairedSolves(0, 2, listOf(a, b)), CFSessionCache.get("Ada", "Lin")?.solves)
         assertEquals(listOf("Ada", "Lin", "Ada", "Lin", "Ada", "Lin"), pages.map { it.first })
     }
 }

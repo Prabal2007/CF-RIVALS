@@ -9,7 +9,9 @@ import com.example.cfrivals.Models.HomeComparison
 import com.example.cfrivals.Models.HomePhase
 import com.example.cfrivals.Models.HomeSession
 import com.example.cfrivals.Models.HomeState
+import com.example.cfrivals.Models.PartyMember
 import com.example.cfrivals.Models.PracticeProfile
+import com.example.cfrivals.Models.SubmissionParty
 import com.example.cfrivals.Models.Problem
 import com.example.cfrivals.Models.RatingChange
 import com.example.cfrivals.Models.Submission
@@ -33,6 +35,9 @@ class HomeComparisonTest {
     private val me = Gson().fromJson("""{"handle":"Ada","titlePhoto":"","rank":""}""", User::class.java)
     private val rival = User("Lin", 0, "", "")
     private val task = Problem(4, "A", "Watermelon", 800)
+    private fun solve(id: Long, handle: String) = Submission(
+        id, "OK", task, SubmissionParty("PRACTICE", listOf(PartyMember(handle)), null), 100, "TESTS", 4
+    )
     private val scope = CoroutineScope(Dispatchers.Unconfined)
     private var active = pair
     private var version = 1L
@@ -52,7 +57,11 @@ class HomeComparisonTest {
             requests.add("$handle/$from")
             return Response.success(history(handle, from))
         }
-        override suspend fun getContests(gym: Boolean): Response<CFResponse<Contest>> = error("Unexpected")
+        override suspend fun getContests(gym: Boolean): Response<CFResponse<Contest>> {
+            assertFalse(gym)
+            requests.add("catalog")
+            return Response.success(CFResponse("OK", listOf(Contest(4, "FINISHED"))))
+        }
         override suspend fun getRatingChanges(handle: String): Response<CFResponse<RatingChange>> = error("Unexpected")
     }
     private val client = CodeforcesClient(api, minIntervalMillis = 0, pageSize = 2)
@@ -70,21 +79,21 @@ class HomeComparisonTest {
         history = { handle, from ->
             val rows = when {
                 handle == "Lin" -> emptyList()
-                from == 1 -> listOf(Submission(1, "OK", task), Submission(2, "OK", task))
-                else -> listOf(Submission(3, "WRONG_ANSWER", task.copy(index = "B")))
+                from == 1 -> listOf(solve(1, handle), solve(2, handle))
+                else -> listOf(solve(3, handle).copy(verdict = "WRONG_ANSWER", problem = task.copy(index = "B")))
             }
             CFResponse("OK", rows)
         }
         session.load(pair)
-        assertEquals(listOf("ada;LIN", "Ada/1", "Ada/3", "Lin/1"), requests)
+        assertEquals(listOf("ada;LIN", "Ada/1", "Ada/3", "Lin/1", "catalog"), requests)
         assertEquals(HomeState(pair, HomePhase.READY, HomeComparison(me, rival, 1, 0)), state)
         assertNull(state.comparison!!.me.rating)
         assertEquals(0, state.comparison!!.rival.rating)
-        assertTrue(CFSessionCache.isValidFor("Ada", "Lin"))
+        assertNotNull(CFSessionCache.get("Ada", "Lin"))
         val ready = state
         newSession().load(pair)
         assertEquals(ready, state)
-        assertEquals(4, requests.size)
+        assertEquals(5, requests.size)
     }
 
     @Test fun rejectsFailedPartialDuplicateAndUnexpectedUsersBeforeHistoryReads() {
@@ -100,7 +109,7 @@ class HomeComparisonTest {
             assertEquals(HomeState(pair, HomePhase.UNAVAILABLE), state)
         }
         assertEquals(List(replies.size) { "ada;LIN" }, requests)
-        assertFalse(CFSessionCache.isValidFor("Ada", "Lin"))
+        assertNull(CFSessionCache.get("Ada", "Lin"))
     }
 
     @Test fun retryIsExplicitAndRotationDoesNotRestartOrDuplicateAnInFlightRequest() {
@@ -123,8 +132,7 @@ class HomeComparisonTest {
 
     @Test fun laterPageFailureCannotPublishPartialCountsOrReplaceCache() {
         session.load(pair)
-        val previous = CFSessionCache.mySubmissions
-        val oldRival = CFSessionCache.rivalSubmissions
+        val previous = requireNotNull(CFSessionCache.get("Ada", "Lin"))
         history = { handle, from ->
             when {
                 handle == "Ada" -> CFResponse("OK", listOf(Submission(1, "OK", task)))
@@ -135,9 +143,8 @@ class HomeComparisonTest {
         session.load(pair, retry = true)
         assertEquals("Lin/3", requests.last())
         assertEquals(HomeState(pair, HomePhase.UNAVAILABLE), state)
-        assertSame(previous, CFSessionCache.mySubmissions)
-        assertSame(oldRival, CFSessionCache.rivalSubmissions)
-        history = { _, _ -> CFResponse("OK", listOf(Submission(4, "OK", task))) }
+        assertSame(previous, CFSessionCache.get("Ada", "Lin"))
+        history = { handle, _ -> CFResponse("OK", listOf(solve(if (handle == "Ada") 4 else 5, handle))) }
         session.load(pair, retry = true)
         assertEquals(HomeState(pair, HomePhase.READY, HomeComparison(me, rival, 1, 1)), state)
     }
@@ -153,10 +160,10 @@ class HomeComparisonTest {
         version++
         delayed.complete(Unit)
         assertEquals(listOf(HomeState(pair, HomePhase.LOADING)), states)
-        assertFalse(CFSessionCache.isValidFor("Ada", "Lin"))
+        assertNull(CFSessionCache.get("Ada", "Lin"))
         session.load(pair)
         assertEquals(HomePhase.READY, state.phase)
-        assertTrue(CFSessionCache.isValidFor("Ada", "Lin"))
+        assertNotNull(CFSessionCache.get("Ada", "Lin"))
     }
 
     @Test fun cancelledLateReplyCannotOverwriteANewerComparisonOrCache() {
@@ -183,8 +190,8 @@ class HomeComparisonTest {
         val ready = state
         delayed.complete(Unit)
         assertSame(ready, state)
-        assertTrue(CFSessionCache.isValidFor("Ada", "Tim"))
-        assertFalse(CFSessionCache.isValidFor("Ada", "Lin"))
+        assertNotNull(CFSessionCache.get("Ada", "Tim"))
+        assertNull(CFSessionCache.get("Ada", "Lin"))
     }
 
     @Test fun injectedFixturesAndLateFailuresCannotLeakIntoLiveProfiles() {
@@ -201,6 +208,6 @@ class HomeComparisonTest {
         session.load(pair)
         assertEquals(HomePhase.READY, state.phase)
         assertTrue(requests.isEmpty())
-        assertFalse(CFSessionCache.isValidFor("Ada", "Lin"))
+        assertNull(CFSessionCache.get("Ada", "Lin"))
     }
 }

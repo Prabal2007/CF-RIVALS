@@ -86,6 +86,21 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         contentDescription = getString(R.string.home_value, handle, getString(label), text)
     }
 
+    private fun TextView.solves(handle: String, count: Int, uncertain: Boolean) {
+        // With incomplete evidence, zero confirmed solves cannot establish a true zero.
+        val spoken = when {
+            !uncertain -> count.toString()
+            count == 0 -> getString(R.string.home_unknown_spoken)
+            else -> getString(R.string.home_minimum_spoken, count)
+        }
+        text = when {
+            !uncertain -> spoken
+            count == 0 -> getString(R.string.home_unknown_count)
+            else -> getString(R.string.home_minimum_count, count)
+        }
+        contentDescription = getString(R.string.home_value, handle, getString(R.string.pair_scope), spoken)
+    }
+
     private fun showComparison(b: FragmentHomeBinding, data: HomeComparison) {
         val (me, rival, mine, theirs) = data
         for ((avatar, user) in listOf(b.imgMe to me, b.imgRival to rival)) {
@@ -99,9 +114,11 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         }
         b.txtMeRating.metric(me.handle, R.string.home_rating, me.rating)
         b.txtRivalRating.metric(rival.handle, R.string.home_rating, rival.rating)
-        b.txtMeSolved.metric(me.handle, R.string.home_solved, mine)
-        b.txtRivalSolved.metric(rival.handle, R.string.home_solved, theirs)
+        b.txtMeSolved.solves(me.handle, mine, data.myCountUncertain)
+        b.txtRivalSolved.solves(rival.handle, theirs, data.rivalCountUncertain)
+        b.pairExclusions.isVisible = data.excluded
         b.txtSolvedGap.text = when {
+            data.uncertain -> getString(R.string.home_incomplete)
             mine > theirs -> resources.getQuantityString(R.plurals.home_solved_ahead, mine - theirs, mine - theirs)
             theirs > mine -> resources.getQuantityString(R.plurals.home_solved_behind, theirs - mine, theirs - mine)
             mine == 0 -> getString(R.string.home_no_solves)
@@ -116,15 +133,18 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             b.txtRatingGap.setText(R.string.home_rating_missing)
             return
         }
-        val comparison = RivalComparisonCalculator.compare(myRating, otherRating, mine, theirs)
-        val gap = comparison.ratingDifference
+        val gap = myRating - otherRating
         b.txtRatingGap.text = when {
             gap > 0 -> getString(R.string.home_rating_ahead, gap)
             gap < 0 -> getString(R.string.home_rating_behind, -gap)
             else -> getString(R.string.home_rating_tie)
         }
 
-        val share = comparison.myDominancePercentage
+        if (data.uncertain) {
+            b.dominanceGroup.isVisible = false
+            return
+        }
+        val share = RivalComparisonCalculator.compare(myRating, otherRating, mine, theirs).myDominancePercentage
         b.dominanceGroup.isVisible = share in 0..100
         b.dominanceYou.updateLayoutParams<LinearLayout.LayoutParams> { weight = share.toFloat() }
         b.dominanceRival.updateLayoutParams<LinearLayout.LayoutParams> { weight = (100 - share).toFloat() }

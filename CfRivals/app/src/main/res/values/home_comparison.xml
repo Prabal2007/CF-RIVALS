@@ -16,7 +16,12 @@
     <string name="home_rating_ahead">Your rating is %1$d higher.</string>
     <string name="home_rating_behind">Your rival’s rating is %1$d higher.</string>
     <string name="home_rating_missing">Both handles need a rating to compare scores.</string>
-    <string name="home_no_solves">Neither of you has solved a problem yet.</string>
+    <string name="home_no_solves">Neither of you has an individual solve in these contests yet.</string>
+    <string name="home_unknown_count">—</string>
+    <string name="home_unknown_spoken">Unknown</string>
+    <string name="home_minimum_count">%1$d+</string>
+    <string name="home_minimum_spoken">At least %1$d</string>
+    <string name="home_incomplete">Some results are unverified. A plus sign marks a minimum. A dash means unknown.</string>
     <string name="home_solved_tie">You’ve solved the same number of problems.</string>
     <plurals name="home_solved_ahead">
         <item quantity="one">You’ve solved %1$d more problem.</item>

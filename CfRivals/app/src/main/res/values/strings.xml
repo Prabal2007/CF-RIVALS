@@ -17,6 +17,8 @@
     <string name="retry_profile">Retry</string>
     <string name="checking_handles">Checking handles…</string>
     <string name="unfinished_title">Unfinished problems</string>
+    <string name="pair_scope">Individual solves in finished contests</string>
+    <string name="pair_exclusions">Excludes teams, ongoing rounds and special problem sets.</string>
     <string name="sample_subtitle">Offline demo · Sample attempts from finished contests. Tap a problem to open it on Codeforces.</string>
     <string name="solo_subtitle">Unsolved individual attempts by %1$s in finished regular contests.</string>
     <string name="solo_no_problems">No unfinished problems found. Refresh after your next contest.</string>

@@ -173,6 +173,15 @@
                 <TextView android:id="@+id/txtRatingGap" style="@style/HomeCaption" />
                 <View style="@style/HomeDivider" />
 
+                <TextView
+                    android:id="@+id/pairScope"
+                    style="@style/HomeCaption"
+                    android:layout_marginTop="0dp"
+                    android:layout_marginBottom="6dp"
+                    android:text="@string/pair_scope"
+                    android:textColor="?attr/neon_accent"
+                    android:textStyle="bold" />
+
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -187,6 +196,11 @@
                     <TextView android:id="@+id/txtRivalSolved" style="@style/HomeCell" android:textColor="@color/rival_red" />
                 </LinearLayout>
                 <TextView android:id="@+id/txtSolvedGap" style="@style/HomeCaption" />
+                <TextView
+                    android:id="@+id/pairExclusions"
+                    style="@style/HomeCaption"
+                    android:text="@string/pair_exclusions"
+                    android:visibility="gone" />
 
                 <LinearLayout
                     android:id="@+id/dominanceGroup"

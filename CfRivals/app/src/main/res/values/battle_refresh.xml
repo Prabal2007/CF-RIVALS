@@ -1,7 +1,11 @@
 <resources>
     <string name="battle_title">Catch up</string>
     <string name="battle_pair">Solved by %1$s and still open for %2$s.</string>
-    <string name="battle_pair_empty">You’ve solved every problem on your rival’s list.</string>
+    <string name="battle_pair_empty">No new problems to catch up on.</string>
+    <string name="battle_incomplete">Some results are unverified. Refresh to check again.</string>
+    <string name="battle_incomplete_status">Incomplete</string>
+    <string name="battle_incomplete_empty">No verified suggestions yet.</string>
+    <string name="battle_confirmed_count">%1$d confirmed</string>
     <string name="battle_last_empty">Your previous list was empty.</string>
     <string name="battle_loading">Loading history…</string>
     <string name="battle_refreshing">Refreshing… Previous list shown.</string>

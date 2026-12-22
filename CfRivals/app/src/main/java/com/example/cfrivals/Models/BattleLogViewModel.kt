@@ -14,7 +14,7 @@ class BattleLogViewModel : ViewModel() {
     private val session = BattleLogSession(
         scope = viewModelScope,
         loadProblems = { profile, refresh ->
-            loader?.invoke(profile, refresh)
+            loader?.invoke(profile, refresh)?.let { BattleResult(it) }
                 ?: readBattleLog(profile, refresh, RetrofitClient.instance)
         },
         onState = { result.value = it }

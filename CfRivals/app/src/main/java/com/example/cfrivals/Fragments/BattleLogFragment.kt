@@ -39,6 +39,7 @@ class BattleLogFragment : Fragment() {
             return
         }
         if (!profile.isPair) binding.lblCatchUp.setText(R.string.unfinished_title)
+        binding.pairScope.isVisible = profile.isPair
         binding.txtBattleSubtitle.text = when {
             profile.demo -> getString(R.string.sample_subtitle)
             profile.isPair -> getString(R.string.battle_pair, profile.rival, profile.handle)
@@ -61,6 +62,8 @@ class BattleLogFragment : Fragment() {
         model.state.observe(viewLifecycleOwner) { state ->
             if (state.profile != profile) return@observe
             val problems = state.problems
+            binding.pairExclusions.isVisible = profile.isPair && state.excluded
+            binding.battleUncertain.isVisible = profile.isPair && state.uncertain
             // Keep the same adapter on refresh, cancellation and failure to preserve scroll and focus.
             if (displayed !== problems) {
                 binding.rvNotSolved.adapter = problems?.let { ProblemAdapter(it, showId = true) }
@@ -69,6 +72,7 @@ class BattleLogFragment : Fragment() {
             binding.rvNotSolved.isVisible = !problems.isNullOrEmpty()
             binding.txtEmptyState.isVisible = problems?.isEmpty() == true
             binding.txtEmptyState.setText(when {
+                profile.isPair && state.uncertain -> R.string.battle_incomplete_empty
                 state.phase != BattlePhase.READY -> R.string.battle_last_empty
                 profile.isPair -> R.string.battle_pair_empty
                 else -> R.string.solo_no_problems
@@ -95,7 +99,11 @@ class BattleLogFragment : Fragment() {
             BattlePhase.CANCELLED -> getString(if (previous) R.string.battle_cancelled else R.string.battle_first_cancelled)
             BattlePhase.READY -> {
                 val count = requireNotNull(state.problems).size
-                resources.getQuantityString(R.plurals.battle_total, count, count)
+                when {
+                    state.profile.isPair && state.uncertain && count == 0 -> getString(R.string.battle_incomplete_status)
+                    state.profile.isPair && state.uncertain -> getString(R.string.battle_confirmed_count, count)
+                    else -> resources.getQuantityString(R.plurals.battle_total, count, count)
+                }
             }
         }
     }

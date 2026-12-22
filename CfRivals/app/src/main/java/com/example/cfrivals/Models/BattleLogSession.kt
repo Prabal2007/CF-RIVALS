@@ -18,14 +18,22 @@ enum class BattlePhase { LOADING, READY, FAILED, CANCELLED }
 data class PracticeState(
     val profile: PracticeProfile,
     val phase: BattlePhase,
-    // null means we have no verified result. An empty list is a successful check.
-    val problems: List<Problem>? = null
+    // An empty list means caught up only when the comparison is complete.
+    val problems: List<Problem>? = null,
+    val uncertain: Boolean = false,
+    val excluded: Boolean = false
+)
+
+internal data class BattleResult(
+    val problems: List<Problem>,
+    val uncertain: Boolean = false,
+    val excluded: Boolean = false
 )
 
 /** One in-flight read and at most one complete list, scoped to this Battle Log. */
 internal class BattleLogSession(
     private val scope: CoroutineScope,
-    private val loadProblems: suspend (PracticeProfile, Boolean) -> List<Problem>,
+    private val loadProblems: suspend (PracticeProfile, Boolean) -> BattleResult,
     private val onState: (PracticeState) -> Unit
 ) {
     private var request: Job? = null
@@ -50,10 +58,11 @@ internal class BattleLogSession(
             return
         }
 
-        val loading = PracticeState(profile, BattlePhase.LOADING, previous?.problems)
+        val loading = previous?.copy(phase = BattlePhase.LOADING)
+            ?: PracticeState(profile, BattlePhase.LOADING)
         // Install the job before publishing so even an immediate Cancel is effective.
         val pending = scope.launch(start = CoroutineStart.LAZY) {
-            val problems = try {
+            val result = try {
                 loadProblems(profile, refresh)
             } catch (cancel: CancellationException) {
                 // A reader may cancel itself. A cancelled job already has a caller
@@ -66,7 +75,9 @@ internal class BattleLogSession(
                 return@launch
             }
             ensureActive()
-            state = PracticeState(profile, BattlePhase.READY, problems)
+            state = PracticeState(
+                profile, BattlePhase.READY, result.problems, result.uncertain, result.excluded
+            )
         }
         request = pending
         state = loading
@@ -86,28 +97,17 @@ internal suspend fun readBattleLog(
     refresh: Boolean,
     client: CodeforcesClient,
     worker: CoroutineDispatcher = Dispatchers.Default
-): List<Problem> {
+): BattleResult {
     val mine = requireNotNull(profile.handle)
     val rival = profile.rival
     if (rival == null) {
         val history = client.getSubmissionHistory(mine)
         currentCoroutineContext().ensureActive()
-        if (history.isEmpty()) return emptyList()
+        if (history.isEmpty()) return BattleResult(emptyList())
         val finished = client.getFinishedContestIds()
-        return withContext(worker) { SoloPractice.unfinished(mine, history, finished) }
+        return withContext(worker) { BattleResult(SoloPractice.unfinished(mine, history, finished)) }
     }
 
-    val cached = !refresh && CFSessionCache.isValidFor(mine, rival)
-    val mineHistory = if (cached) requireNotNull(CFSessionCache.mySubmissions)
-        else client.getSubmissionHistory(mine)
-    currentCoroutineContext().ensureActive()
-    val rivalHistory = if (cached) requireNotNull(CFSessionCache.rivalSubmissions)
-        else client.getSubmissionHistory(rival)
-    val problems = withContext(worker) {
-        BattleLogCalculator.problemsToCatchUp(mineHistory, rivalHistory)
-    }
-    // Only a complete, still-current comparison may replace Home's cached histories.
-    currentCoroutineContext().ensureActive()
-    if (!cached) CFSessionCache.saveSubmissions(mine, rival, mineHistory, rivalHistory)
-    return problems
+    val solves = CFSessionCache.read(profile, refresh, { client }, worker).solves
+    return BattleResult(solves.catchUp, solves.uncertain, solves.excluded)
 }

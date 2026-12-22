@@ -43,6 +43,37 @@
                 android:layout_marginTop="4dp"
                 android:textColor="?attr/app_text_secondary"
                 android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/pairScope"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="@string/pair_scope"
+                android:textColor="?attr/neon_accent"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/pairExclusions"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/pair_exclusions"
+                android:textColor="?attr/app_text_secondary"
+                android:textSize="14sp"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/battleUncertain"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/battle_incomplete"
+                android:textColor="?attr/app_text_primary"
+                android:textSize="14sp"
+                android:visibility="gone" />
         </LinearLayout>
 
         <com.google.android.material.card.MaterialCardView
