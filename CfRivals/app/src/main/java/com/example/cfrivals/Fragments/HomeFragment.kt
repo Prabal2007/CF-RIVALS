@@ -1,504 +1,134 @@
 package com.example.cfrivals.Fragments
 
 import android.content.Context
-import com.google.android.material.color.MaterialColors
 import android.os.Bundle
-import android.util.Log
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
 import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.core.view.ViewCompat
+import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import androidx.fragment.app.Fragment
-import androidx.lifecycle.lifecycleScope
+import androidx.fragment.app.viewModels
 import coil3.load
 import coil3.request.crossfade
 import coil3.request.error
 import coil3.request.placeholder
-import com.example.cfrivals.Api.RetrofitClient
-import com.example.cfrivals.Api.SubmissionHistoryException
-import com.example.cfrivals.Models.CFSessionCache
-import com.example.cfrivals.Models.ComparisonWinner
+import com.example.cfrivals.Models.HomeComparison
+import com.example.cfrivals.Models.HomePhase
+import com.example.cfrivals.Models.HomeViewModel
+import com.example.cfrivals.Models.PracticeProfile
 import com.example.cfrivals.Models.RivalComparisonCalculator
-import com.example.cfrivals.Models.SolvedProblemCalculator
-import com.example.cfrivals.Models.Submission
-import com.example.cfrivals.Models.User
 import com.example.cfrivals.R
 import com.example.cfrivals.databinding.FragmentHomeBinding
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
-import java.net.SocketTimeoutException
-import java.net.UnknownHostException
+import com.google.android.material.color.MaterialColors
 
-class HomeFragment : Fragment() {
-
-    private var _binding: FragmentHomeBinding? = null
-    private val binding get() = _binding!!
-
-    override fun onCreateView(
-        inflater: LayoutInflater,
-        container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View {
-        _binding = FragmentHomeBinding.inflate(inflater, container, false)
-        return binding.root
-    }
+class HomeFragment : Fragment(R.layout.fragment_home) {
+    private val model by viewModels<HomeViewModel>()
+    internal var loader: (suspend (PracticeProfile) -> HomeComparison)? = null
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
-
-        binding.btnRetry.setOnClickListener {
-            fetchData()
-        }
-
-        fetchData()
-    }
-
-    private fun fetchData() {
-
-        val prefs = requireActivity()
-            .getSharedPreferences("CF_PREFS", Context.MODE_PRIVATE)
-
-        val myHandle = prefs.getString("my_handle", null)
-        val rivalHandle = prefs.getString("rival_handle", null)
-
-        if (myHandle == null || rivalHandle == null) {
-            showEmptyState("Set Handles in Settings")
+        val b = FragmentHomeBinding.bind(view)
+        val prefs = requireContext().getSharedPreferences("CF_PREFS", Context.MODE_PRIVATE)
+        val profile = PracticeProfile.read(prefs)
+        ViewCompat.setAccessibilityHeading(b.homeTitle, true)
+        if (!profile.isPair || profile.handle.equals(profile.rival, ignoreCase = true)) {
+            b.pairCard.isVisible = false
+            b.homeStatus.setText(R.string.home_pair_required)
             return
         }
 
-        binding.progressBar.visibility = View.VISIBLE
-        binding.btnRetry.visibility = View.GONE
+        b.txtUserHandle.bindHandle(R.string.home_you, requireNotNull(profile.handle))
+        b.txtRivalHandle.bindHandle(R.string.home_rival, requireNotNull(profile.rival))
+        var retryByKeyboard = false
+        b.btnRetry.setOnClickListener {
+            retryByKeyboard = it.hasFocus() && !it.isInTouchMode
+            model.load(profile, retry = true)
+        }
 
-        binding.txtUserHandle.text = myHandle
-        binding.txtRivalHandle.text = rivalHandle
+        loader?.let { model.loader = it }
+        model.load(profile)
+        model.state.observe(viewLifecycleOwner) { state ->
+            if (state.profile != profile) return@observe
+            val ready = state.phase == HomePhase.READY
+            val loading = state.phase == HomePhase.LOADING
+            val failed = !ready && !loading
+            b.statsCard.isVisible = ready
+            b.statusCard.isVisible = !ready
+            b.homeStatus.isVisible = !ready
+            b.progressBar.isVisible = loading
+            b.btnRetry.isVisible = failed
+            if (ready) {
+                showComparison(b, requireNotNull(state.comparison))
+                return@observe
+            }
 
-        // -------------------------------------------------
-        // Use cached data when available
-        // -------------------------------------------------
+            val color = if (failed) androidx.appcompat.R.attr.colorError else R.attr.app_text_primary
+            b.homeStatus.setTextColor(MaterialColors.getColor(view, color))
+            b.homeStatus.setText(when (state.phase) {
+                HomePhase.OFFLINE -> R.string.home_offline
+                HomePhase.UNAVAILABLE -> R.string.home_unavailable
+                else -> R.string.home_loading
+            })
+            if (failed && retryByKeyboard && !view.isInTouchMode && view.rootView.findFocus() == null) {
+                b.btnRetry.requestFocus()
+            }
+        }
+    }
 
-        if (CFSessionCache.isValidFor(myHandle, rivalHandle)) {
+    private fun TextView.bindHandle(role: Int, handle: String) {
+        text = handle
+        contentDescription = getString(R.string.home_handle, getString(role), handle)
+    }
 
-            val me = CFSessionCache.myUser!!
-            val rival = CFSessionCache.rivalUser!!
-            val mySubmissions = CFSessionCache.mySubmissions!!
-            val rivalSubmissions = CFSessionCache.rivalSubmissions!!
+    private fun TextView.metric(handle: String, label: Int, value: Int?) {
+        text = value?.toString() ?: getString(R.string.progress_unrated)
+        contentDescription = getString(R.string.home_value, handle, getString(label), text)
+    }
 
-            displayComparison(
-                me = me,
-                rival = rival,
-                mySubmissions = mySubmissions,
-                rivalSubmissions = rivalSubmissions
-            )
+    private fun showComparison(b: FragmentHomeBinding, data: HomeComparison) {
+        val (me, rival, mine, theirs) = data
+        for ((avatar, user) in listOf(b.imgMe to me, b.imgRival to rival)) {
+            if (!user.titlePhoto.isNullOrBlank()) {
+                avatar.load(user.titlePhoto) {
+                    crossfade(true)
+                    placeholder(R.drawable.ic_avatar)
+                    error(R.drawable.ic_avatar)
+                }
+            }
+        }
+        b.txtMeRating.metric(me.handle, R.string.home_rating, me.rating)
+        b.txtRivalRating.metric(rival.handle, R.string.home_rating, rival.rating)
+        b.txtMeSolved.metric(me.handle, R.string.home_solved, mine)
+        b.txtRivalSolved.metric(rival.handle, R.string.home_solved, theirs)
+        b.txtSolvedGap.text = when {
+            mine > theirs -> resources.getQuantityString(R.plurals.home_solved_ahead, mine - theirs, mine - theirs)
+            theirs > mine -> resources.getQuantityString(R.plurals.home_solved_behind, theirs - mine, theirs - mine)
+            mine == 0 -> getString(R.string.home_no_solves)
+            else -> getString(R.string.home_solved_tie)
+        }
 
-            binding.progressBar.visibility = View.GONE
+        // A missing rating must never contribute a synthetic zero to the score.
+        val myRating = me.rating
+        val otherRating = rival.rating
+        if (myRating == null || otherRating == null) {
+            b.dominanceGroup.isVisible = false
+            b.txtRatingGap.setText(R.string.home_rating_missing)
             return
         }
-
-        /*
-         * Use the Fragment VIEW lifecycle.
-         *
-         * When the Home view is destroyed, this coroutine is
-         * automatically cancelled.
-         */
-        viewLifecycleOwner.lifecycleScope.launch {
-
-            try {
-
-                // -------------------------------------------------
-                // Fetch user information
-                // -------------------------------------------------
-
-                val response1 =
-                    RetrofitClient.instance.getUsers(myHandle)
-
-                val response2 =
-                    RetrofitClient.instance.getUsers(rivalHandle)
-
-                if (_binding == null) return@launch
-
-                if (!response1.isSuccessful || !response2.isSuccessful) {
-                    showError("Unable to connect to Codeforces")
-                    return@launch
-                }
-
-                val body1 = response1.body()
-                val body2 = response2.body()
-
-                if (body1 == null || body2 == null) {
-                    showError("Empty response from Codeforces")
-                    return@launch
-                }
-
-                if (body1.status != "OK" || body2.status != "OK") {
-
-                    showError(
-                        body1.comment
-                            ?: body2.comment
-                            ?: "Codeforces returned an error"
-                    )
-
-                    return@launch
-                }
-
-                // -------------------------------------------------
-                // Find users
-                // -------------------------------------------------
-
-                val user1 = body1.result ?: emptyList()
-                val user2 = body2.result ?: emptyList()
-
-                val me = user1.find {
-                    it.handle.equals(
-                        myHandle,
-                        ignoreCase = true
-                    )
-                }
-
-                val rival = user2.find {
-                    it.handle.equals(
-                        rivalHandle,
-                        ignoreCase = true
-                    )
-                }
-
-                if (me == null || rival == null) {
-                    showError("Unable to find Codeforces user data")
-                    return@launch
-                }
-
-                val mySubmissions = RetrofitClient.instance.getSubmissionHistory(myHandle)
-                val rivalSubmissions = RetrofitClient.instance.getSubmissionHistory(rivalHandle)
-
-                CFSessionCache.saveSubmissions(myHandle, rivalHandle, mySubmissions, rivalSubmissions)
-                CFSessionCache.myUser = me
-                CFSessionCache.rivalUser = rival
-
-                // -------------------------------------------------
-                // Display comparison
-                // -------------------------------------------------
-
-                displayComparison(
-                    me = me,
-                    rival = rival,
-                    mySubmissions = mySubmissions,
-                    rivalSubmissions = rivalSubmissions
-                )
-
-            } catch (e: CancellationException) {
-
-                /*
-                 * IMPORTANT:
-                 *
-                 * Cancellation is normal when the Fragment view
-                 * is destroyed. It must NOT be treated as an error.
-                 */
-                throw e
-
-            } catch (e: Exception) {
-
-                Log.e(
-                    "HomeFragment",
-                    "Error updating comparison",
-                    e
-                )
-
-                val message = when (e) {
-
-                    is SubmissionHistoryException -> e.message ?: "Could not load submission history."
-
-                    is UnknownHostException ->
-                        "No internet connection. Check your network."
-
-                    is SocketTimeoutException ->
-                        "Connection timed out. Please try again."
-
-                    else ->
-                        "Network Error: Check internet connection."
-                }
-
-                showError(message)
-
-            } finally {
-
-                /*
-                 * The view may already be destroyed here, so
-                 * never access binding directly.
-                 */
-                _binding?.progressBar?.visibility =
-                    View.GONE
-            }
-        }
-    }
-
-    private fun displayComparison(
-        me: User,
-        rival: User,
-        mySubmissions: List<Submission>,
-        rivalSubmissions: List<Submission>
-    ) {
-        val b = _binding ?: return
-
-        // -------------------------------------------------
-        // Load profile images
-        // -------------------------------------------------
-
-        Log.d("HomeFragment", "My image URL: ${me.titlePhoto}")
-        Log.d("HomeFragment", "Rival image URL: ${rival.titlePhoto}")
-
-        b.imgMe.load(me.titlePhoto) {
-            crossfade(true)
-            placeholder(R.drawable.avatar)
-            error(R.drawable.avatar)
-
-            listener(
-                onSuccess = { _, _ ->
-                    Log.d(
-                        "HomeFragment",
-                        "My image loaded successfully"
-                    )
-                },
-                onError = { _, result ->
-                    Log.e(
-                        "HomeFragment",
-                        "My image failed: ${result.throwable}"
-                    )
-                }
-            )
+        val comparison = RivalComparisonCalculator.compare(myRating, otherRating, mine, theirs)
+        val gap = comparison.ratingDifference
+        b.txtRatingGap.text = when {
+            gap > 0 -> getString(R.string.home_rating_ahead, gap)
+            gap < 0 -> getString(R.string.home_rating_behind, -gap)
+            else -> getString(R.string.home_rating_tie)
         }
 
-        b.imgRival.load(rival.titlePhoto) {
-            crossfade(true)
-            placeholder(R.drawable.avatar)
-            error(R.drawable.avatar)
-
-            listener(
-                onSuccess = { _, _ ->
-                    Log.d(
-                        "HomeFragment",
-                        "Rival image loaded successfully"
-                    )
-                },
-                onError = { _, result ->
-                    Log.e(
-                        "HomeFragment",
-                        "Rival image failed: ${result.throwable}"
-                    )
-                }
-            )
-        }
-
-        // -------------------------------------------------
-        // Display ratings
-        // -------------------------------------------------
-
-        b.txtMeRating.text = me.rating.toString()
-        b.txtRivalRating.text = rival.rating.toString()
-
-        // -------------------------------------------------
-        // Calculate solved problems
-        // -------------------------------------------------
-
-        val solvedMe =
-            SolvedProblemCalculator.countUniqueSolvedProblems(
-                mySubmissions
-            )
-
-        val solvedRival =
-            SolvedProblemCalculator.countUniqueSolvedProblems(
-                rivalSubmissions
-            )
-
-        b.txtMeSolved.text = solvedMe.toString()
-        b.txtRivalSolved.text = solvedRival.toString()
-
-        // -------------------------------------------------
-        // Compare user and rival
-        // -------------------------------------------------
-
-        val comparison =
-            RivalComparisonCalculator.compare(
-                myRating = me.rating,
-                rivalRating = rival.rating,
-                mySolvedProblems = solvedMe,
-                rivalSolvedProblems = solvedRival
-            )
-
-        // -------------------------------------------------
-        // Solved problem difference
-        // -------------------------------------------------
-
-        b.txtSolvedGap.text =
-            when (comparison.solvedWinner) {
-
-                ComparisonWinner.YOU ->
-                    "You solved ${comparison.solvedDifference} more problems"
-
-                ComparisonWinner.RIVAL ->
-                    "Rival solved ${-comparison.solvedDifference} more problems"
-
-                ComparisonWinner.EQUAL ->
-                    "You both solved the same number of problems"
-            }
-
-        // -------------------------------------------------
-        // Rating difference
-        // -------------------------------------------------
-
-        b.txtRatingGap.text =
-            when (comparison.ratingWinner) {
-
-                ComparisonWinner.YOU ->
-                    "You are ${comparison.ratingDifference} rating ahead"
-
-                ComparisonWinner.RIVAL ->
-                    "You are ${-comparison.ratingDifference} rating behind"
-
-                ComparisonWinner.EQUAL ->
-                    "You both have equal rating"
-            }
-
-        // -------------------------------------------------
-        // Rating difference color
-        // -------------------------------------------------
-
-        val ratingColor =
-            when (comparison.ratingWinner) {
-
-                ComparisonWinner.YOU ->
-                    resources.getColor(R.color.you_green, requireContext().theme)
-
-                ComparisonWinner.RIVAL ->
-                    resources.getColor(R.color.rival_red, requireContext().theme)
-
-                ComparisonWinner.EQUAL ->
-                    MaterialColors.getColor(b.txtRatingGap, R.attr.neon_accent)
-            }
-
-        b.txtRatingGap.setTextColor(ratingColor)
-
-        // -------------------------------------------------
-        // Dominance bar
-        // -------------------------------------------------
-
-        val myPercentage =
-            comparison.myDominancePercentage
-
-        val rivalPercentage =
-            100 - myPercentage
-
-        val youParams =
-            b.dominanceYou.layoutParams
-                    as LinearLayout.LayoutParams
-
-        youParams.weight = myPercentage.toFloat()
-
-        b.dominanceYou.layoutParams = youParams
-
-        val rivalParams =
-            b.dominanceRival.layoutParams
-                    as LinearLayout.LayoutParams
-
-        rivalParams.weight = rivalPercentage.toFloat()
-
-        b.dominanceRival.layoutParams = rivalParams
-
-        // -------------------------------------------------
-        // Dominance labels
-        // -------------------------------------------------
-
-        b.txtYouDominance.text =
-            "YOU $myPercentage%"
-
-        b.txtRivalDominance.text =
-            "RIVAL $rivalPercentage%"
-
-        b.progressBar.visibility = View.GONE
-    }
-
-    // -------------------------------------------------------------
-    // Reset dominance bar
-    // -------------------------------------------------------------
-
-    private fun resetDominanceBar() {
-
-        val b = _binding ?: return
-
-        val youParams =
-            b.dominanceYou.layoutParams
-                    as LinearLayout.LayoutParams
-
-        youParams.weight = 0f
-
-        b.dominanceYou.layoutParams = youParams
-
-        val rivalParams =
-            b.dominanceRival.layoutParams
-                    as LinearLayout.LayoutParams
-
-        rivalParams.weight = 0f
-
-        b.dominanceRival.layoutParams = rivalParams
-
-        b.txtYouDominance.text = "YOU"
-        b.txtRivalDominance.text = "RIVAL"
-    }
-
-    // -------------------------------------------------------------
-    // Error state
-    // -------------------------------------------------------------
-
-    private fun showError(message: String) {
-
-        val b = _binding ?: return
-
-        b.txtRatingGap.text = message
-        b.txtRatingGap.setTextColor(MaterialColors.getColor(b.txtRatingGap, androidx.appcompat.R.attr.colorError))
-
-        b.txtSolvedGap.text = "--"
-
-        b.txtMeRating.text = "--"
-        b.txtRivalRating.text = "--"
-
-        b.txtMeSolved.text = "--"
-        b.txtRivalSolved.text = "--"
-
-        b.imgMe.setImageResource(R.drawable.avatar)
-        b.imgRival.setImageResource(R.drawable.avatar)
-
-        resetDominanceBar()
-
-        b.btnRetry.visibility = View.VISIBLE
-    }
-
-    // -------------------------------------------------------------
-    // Empty state
-    // -------------------------------------------------------------
-
-    private fun showEmptyState(message: String) {
-
-        val b = _binding ?: return
-
-        b.txtRatingGap.text = message
-        b.txtRatingGap.setTextColor(MaterialColors.getColor(b.txtRatingGap, R.attr.app_text_secondary))
-
-        b.txtSolvedGap.text = "--"
-
-        b.txtMeRating.text = "--"
-        b.txtRivalRating.text = "--"
-
-        b.txtMeSolved.text = "--"
-        b.txtRivalSolved.text = "--"
-
-        b.imgMe.setImageResource(R.drawable.avatar)
-        b.imgRival.setImageResource(R.drawable.avatar)
-
-        resetDominanceBar()
-
-        b.btnRetry.visibility = View.GONE
-    }
-
-    override fun onDestroyView() {
-        super.onDestroyView()
-        _binding = null
+        val share = comparison.myDominancePercentage
+        b.dominanceGroup.isVisible = share in 0..100
+        b.dominanceYou.updateLayoutParams<LinearLayout.LayoutParams> { weight = share.toFloat() }
+        b.dominanceRival.updateLayoutParams<LinearLayout.LayoutParams> { weight = (100 - share).toFloat() }
+        b.txtYouDominance.text = getString(R.string.home_score_share, getString(R.string.home_you), share)
+        b.txtRivalDominance.text = getString(R.string.home_score_share, getString(R.string.home_rival), 100 - share)
     }
 }

@@ -8,7 +8,7 @@ data class CFResponse<T>(
 
 data class User(
     val handle: String,
-    val rating: Int,
+    val rating: Int?,
     val rank: String,
     val titlePhoto: String
 )
