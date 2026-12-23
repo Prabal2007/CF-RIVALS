@@ -6,6 +6,7 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.TextView
+import androidx.lifecycle.Lifecycle.State
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
@@ -16,12 +17,15 @@ import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.example.cfrivals.Fragments.BattleLogFragment
+import com.example.cfrivals.Fragments.HomeFragment
 import com.example.cfrivals.Fragments.SettingsFragment
 import com.example.cfrivals.Models.PracticeProfile
 import com.example.cfrivals.Models.ProfileResult
 import com.example.cfrivals.Models.SESSION_VERSION
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.textfield.TextInputLayout
+import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.*
 import org.junit.Test
@@ -71,11 +75,37 @@ class ProfileEntryScreenTest {
         }
     }
 
-    // Stop at the selected destination. Home and Battle Log would otherwise fetch the invented handles.
-    private fun ActivityScenario<MainActivity>.interceptNavigation() {
-        onActivity {
-            it.findViewById<BottomNavigationView>(R.id.bottom_navigation).setOnItemSelectedListener { true }
+    // Keep the real tab transaction, but never send test handles to Codeforces.
+    private fun ActivityScenario<MainActivity>.recordPracticeTabs(): List<Int> {
+        val tabs = mutableListOf<Int>()
+        onActivity { activity ->
+            activity.supportFragmentManager.addFragmentOnAttachListener { _, fragment ->
+                when (fragment) {
+                    is HomeFragment -> {
+                        fragment.loader = { throw IOException() }
+                        tabs.add(R.id.nav_home)
+                    }
+                    is BattleLogFragment -> {
+                        fragment.loader = { _, _ -> emptyList() }
+                        tabs.add(R.id.nav_battle_log)
+                    }
+                }
+            }
         }
+        return tabs
+    }
+
+    private fun ActivityScenario<MainActivity>.finishInBackground(
+        pending: CompletableDeferred<ProfileResult>, result: ProfileResult
+    ) {
+        val before = prefs.all
+        moveToState(State.CREATED)
+        onActivity { activity ->
+            assertTrue(activity.supportFragmentManager.isStateSaved)
+            assertTrue(pending.complete(result))
+        }
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        assertEquals(before, prefs.all)
     }
 
     private fun type(id: Int, text: String) =
@@ -146,14 +176,81 @@ class ProfileEntryScreenTest {
             onView(withId(R.id.practiceStatus)).perform(scrollTo()).check(matches(isDisplayed()))
             onView(withId(R.id.btnSave)).check(matches(withText(R.string.retry_profile)))
             assertEquals(before, prefs.all)
-            screen.interceptNavigation()
+            val tabs = screen.recordPracticeTabs()
             submit()
             assertEquals(3, attempts)
             assertEquals(PracticeProfile("QaNew", "QaFixed"), PracticeProfile.read(prefs))
-            screen.onActivity {
-                assertEquals(R.id.nav_home, it.findViewById<BottomNavigationView>(R.id.bottom_navigation).selectedItemId)
-            }
+            assertEquals(listOf(R.id.nav_home), tabs)
         }
+
+    @Test fun pairedLookupWaitsForResume() = withProfile { screen ->
+        val tabs = screen.recordPracticeTabs()
+        val pending = CompletableDeferred<ProfileResult>()
+        screen.stub { _, _ -> pending.await() }
+        type(R.id.editUserHandle, "qafirst")
+        type(R.id.editRivalHandle, "qasecond")
+        submit()
+        screen.finishInBackground(pending, ProfileResult.Verified("QaFirst", "QaSecond"))
+        assertTrue(tabs.isEmpty())
+        screen.moveToState(State.RESUMED)
+        onView(withId(R.id.homeTitle)).check(matches(isDisplayed()))
+        assertEquals(PracticeProfile("QaFirst", "QaSecond"), PracticeProfile.read(prefs))
+        screen.moveToState(State.CREATED).moveToState(State.RESUMED)
+        assertEquals(listOf(R.id.nav_home), tabs)
+        assertEquals(1L, prefs.getLong(SESSION_VERSION, 0))
+    }
+
+    @Test fun offlineLookupKeepsThePairUntilSoloRetrySucceeds() = withProfile(pair = true) { screen ->
+        val before = prefs.all
+        val tabs = screen.recordPracticeTabs()
+        val offline = CompletableDeferred<ProfileResult>()
+        screen.stub { _, _ -> offline.await() }
+        type(R.id.editUserHandle, "qasolo")
+        type(R.id.editRivalHandle, "")
+        submit()
+        screen.finishInBackground(offline, ProfileResult.Problem.OFFLINE)
+        screen.moveToState(State.RESUMED)
+        checkFields("qasolo", "")
+        onView(withId(R.id.btnSave)).check(matches(withText(R.string.retry_profile)))
+        assertEquals(before, prefs.all)
+        assertTrue(tabs.isEmpty())
+
+        val retry = CompletableDeferred<ProfileResult>()
+        screen.stub { _, _ -> retry.await() }
+        submit()
+        screen.finishInBackground(retry, ProfileResult.Verified("QaSolo", null))
+        screen.moveToState(State.RESUMED)
+        val subtitle = context.getString(R.string.solo_subtitle, "QaSolo")
+        onView(withId(R.id.txtBattleSubtitle)).check(matches(withText(subtitle)))
+        assertEquals(PracticeProfile("QaSolo"), PracticeProfile.read(prefs))
+        assertEquals(listOf(R.id.nav_battle_log), tabs)
+    }
+
+    @Test fun sessionChangeDiscardsWaitingResult() = withProfile { screen ->
+        val tabs = screen.recordPracticeTabs()
+        val pending = CompletableDeferred<ProfileResult>()
+        screen.stub { _, _ -> pending.await() }
+        type(R.id.editUserHandle, "qafirst")
+        submit()
+        screen.finishInBackground(pending, ProfileResult.Verified("QaFirst", null))
+        check(prefs.edit().putString("my_handle", "QaOther").putLong(SESSION_VERSION, 1L).commit())
+        screen.moveToState(State.RESUMED)
+        onView(withId(R.id.btnSave)).check(matches(isEnabled()))
+        assertEquals(PracticeProfile("QaOther"), PracticeProfile.read(prefs))
+        assertTrue(tabs.isEmpty())
+    }
+
+    @Test fun closingSettingsDiscardsTheWaitingResult() = withProfile { screen ->
+        val tabs = screen.recordPracticeTabs()
+        val pending = CompletableDeferred<ProfileResult>()
+        screen.stub { _, _ -> pending.await() }
+        type(R.id.editUserHandle, "qafirst")
+        submit()
+        screen.finishInBackground(pending, ProfileResult.Verified("QaFirst", null))
+        screen.moveToState(State.DESTROYED)
+        assertTrue(tabs.isEmpty())
+        assertFalse(activeKeys.any(prefs::contains))
+    }
 
     @Test fun recreationCancelsPendingLookupAndKeepsTheDraftSeparateFromTheActivePair() =
         withProfile(pair = true) { screen ->
@@ -209,10 +306,11 @@ class ProfileEntryScreenTest {
         assertTrue("The empty profile should be ready", ready)
         checkFields("", "")
         screen.stub { _, _ -> ProfileResult.Verified("QaSolo", null) }
-        screen.interceptNavigation()
+        val tabs = screen.recordPracticeTabs()
         type(R.id.editUserHandle, "qasolo")
         submit()
         assertEquals(PracticeProfile("QaSolo"), PracticeProfile.read(prefs))
+        assertEquals(listOf(R.id.nav_battle_log), tabs)
         screen.onActivity {
             val nav = it.findViewById<BottomNavigationView>(R.id.bottom_navigation)
             assertEquals(R.id.nav_battle_log, nav.selectedItemId)

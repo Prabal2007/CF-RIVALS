@@ -18,6 +18,7 @@ import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withResumed
 import com.example.cfrivals.Api.RetrofitClient
 import com.example.cfrivals.Appearance
 import com.example.cfrivals.MainActivity
@@ -147,10 +148,13 @@ class SettingsFragment : Fragment() {
         clearProblem(binding)
         WindowCompat.getInsetsController(requireActivity().window, binding.root)
             .hide(WindowInsetsCompat.Type.ime())
-        viewLifecycleOwner.lifecycleScope.launch {
+        val owner = viewLifecycleOwner
+        owner.lifecycleScope.launch {
             setBusy(binding, true)
             val result = try {
-                lookup(mine, rival)
+                val response = lookup(mine, rival)
+                // Android may have saved the activity state while the lookup was running.
+                owner.lifecycle.withResumed { response }
             } finally {
                 if (_binding === binding) setBusy(binding, false)
             }
