@@ -82,6 +82,23 @@ class PairedTabsTest {
         checkFirstRead()
     }
 
+    @Test fun removingTheRivalKeepsThePersonalRetry() {
+        mine = listOf(
+            accepted(5, b, "Ada", team = true),
+            accepted(4, b, "Ada").copy(verdict = "WRONG_ANSWER")
+        )
+        val tab = openBattle()
+        assertEquals(listOf(b), battle.problems)
+
+        val solo = PracticeProfile("Ada")
+        tab.load(solo)
+        assertEquals(PracticeState(solo, BattlePhase.READY, listOf(b)), battle)
+
+        mine = listOf(accepted(6, b, "Ada")) + mine
+        tab.load(solo, refresh = true)
+        assertEquals(PracticeState(solo, BattlePhase.READY, emptyList()), battle)
+    }
+
     @Test fun battleThenHomeUsesTheSameSnapshotAndRefreshCanAdmitAFinishedRound() {
         val tab = openBattle()
         openHome()

@@ -15,6 +15,34 @@ class SoloPracticeTest {
         assertEquals(emptyList<Problem>(), SoloPractice.unfinished("student", history, setOf(10)))
     }
 
+    @Test fun teamSolveKeepsOnePersonalRetryInEitherOrder() {
+        val team = student.copy(teamId = 42, members = listOf(PartyMember("Student"), PartyMember("Partner")))
+        val history = listOf(
+            attempt(4, "WRONG_ANSWER", author = team),
+            attempt(3, "OK", author = team),
+            attempt(2, "WRONG_ANSWER"),
+            attempt(1, "TIME_LIMIT_EXCEEDED")
+        )
+        assertEquals(listOf(problem), SoloPractice.unfinished("student", history, setOf(10)))
+        assertEquals(listOf(problem), SoloPractice.unfinished("student", history.reversed(), setOf(10)))
+        assertEquals(emptyList<Problem>(), SoloPractice.unfinished("partner", history, setOf(10)))
+    }
+
+    @Test fun onlyAnIndividualSolveByTheOwnerClearsARetry() {
+        val others = listOf(
+            student.copy(teamId = 42),
+            student.copy(members = listOf(PartyMember("Student"), PartyMember("Other"))),
+            student.copy(members = listOf(PartyMember("Other"))),
+            student.copy(participantType = "MANAGER"),
+            null
+        )
+        for (author in others) {
+            val history = listOf(attempt(2, "WRONG_ANSWER"), attempt(1, "OK", author = author))
+            val retries = SoloPractice.unfinished("student", history, setOf(10))
+            assertEquals(author.toString(), listOf(problem), retries)
+        }
+    }
+
     @Test fun duplicatesCollapseButDifferentContestsWithTheSameIndexStaySeparate() {
         val other = problem.copy(contestId = 11, rating = null)
         val history = listOf(attempt(3, "WRONG_ANSWER", other), attempt(2, "PARTIAL"), attempt(1, "WRONG_ANSWER"))

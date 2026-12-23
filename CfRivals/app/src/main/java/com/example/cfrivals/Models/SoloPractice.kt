@@ -8,10 +8,10 @@ object SoloPractice {
     )
 
     fun unfinished(handle: String, submissions: List<Submission>, finishedContests: Set<Int>): List<Problem> {
-        val accepted = SolvedProblemCalculator.uniqueSolvedProblems(submissions)
-        return submissions.asSequence()
+        val individual = submissions.filter { it.author.isIndividualAttemptBy(handle) }
+        val accepted = SolvedProblemCalculator.uniqueSolvedProblems(individual)
+        return individual.asSequence()
             .filter { it.verdict in retryVerdicts && it.problem.contestId in finishedContests }
-            .filter { it.author.isIndividualAttemptBy(handle) }
             .map { it.problem }
             .filter { "${it.contestId}:${it.index}" !in accepted }
             .distinctBy { it.contestId to it.index }
