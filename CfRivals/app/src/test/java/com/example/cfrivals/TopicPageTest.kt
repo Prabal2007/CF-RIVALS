@@ -31,6 +31,33 @@ class TopicPageTest {
         }
     }
 
+    @Test fun unverifiedRetryOnlyHidesTheAffectedRate() {
+        val cutoff = end - 1
+        val problem = Problem(101, "A", "First task", 1200, listOf("math"))
+        val owner = SubmissionParty("PRACTICE", listOf(PartyMember("Ada")), null)
+        val first = Submission(1, "WRONG_ANSWER", problem, owner, cutoff - 7 * DAY - 1, "TESTS", 101)
+        val retry = first.copy(id = 2, verdict = "TESTING", creationTimeSeconds = cutoff - 10)
+        val second = problem.copy(index = "B", tags = listOf("math", "dp"))
+        val solved = first.copy(id = 3, problem = second, verdict = "OK")
+        val rounds = listOf(Contest(101, "FINISHED"))
+        val rival = solved.copy(author = owner.copy(members = listOf(PartyMember("Lin"))))
+        val other = TopicHistory.from("Lin", listOf(rival), rounds, cutoff)
+        val entries = listOf(first, retry, solved)
+        val mine = TopicHistory.from("Ada", entries, rounds, cutoff)
+        val page = TopicPage(mine, other, true, cutoff, null, null)
+        val math = page.rows.single { it.tag == "math" }
+        assertEquals(1, math.primary.unknown)
+        assertEquals(1, math.primary.eligible)
+        assertEquals(1, math.primary.solved)
+        assertNull(math.primary.percent)
+        assertEquals(problem, math.primary.attempts.single { it.outcome == TopicOutcome.UNKNOWN }.problem)
+        assertEquals(100, math.secondary!!.percent)
+        assertEquals(100, page.rows.single { it.tag == "dp" }.primary.percent)
+        assertFalse(PracticeEvidence.from("Ada", entries, rounds, cutoff).canSave("Ada", problem))
+        val failed = listOf(first, retry.copy(verdict = "WRONG_ANSWER"))
+        assertTrue(PracticeEvidence.from("Ada", failed, rounds, cutoff).canSave("Ada", problem))
+    }
+
     @Test fun sharedWindowKeepsMissingRivalAndUnratedDistinctFromZero() {
         val student = TopicHistory(listOf(task(1, start, TopicOutcome.OPEN, null)))
         val rival = TopicHistory(listOf(task(2, start, TopicOutcome.ON_TIME)))

@@ -31,9 +31,12 @@ data class TopicHistory(
         ): TopicHistory {
             val phases = contests.associate { it.id to it.phase }
             val byProblem = mutableMapOf<Pair<Int, String>, MutableList<Submission>>()
+            val pendingTimes = mutableMapOf<Pair<Int, String>, MutableList<Long>>()
             var incomplete = false
             for (entry in submissions) {
-                if (entry.creationTimeSeconds > cutoff || entry.verdict !in judged) continue
+                if (entry.creationTimeSeconds > cutoff) continue
+                val pending = entry.verdict == "TESTING" || entry.verdict == null
+                if (!pending && entry.verdict !in judged) continue
                 val party = entry.author
                 if (party?.teamId != null || (party?.members?.size ?: 0) > 1) continue
                 val member = party?.members?.singleOrNull()?.handle
@@ -49,10 +52,16 @@ data class TopicHistory(
                 if (!problem.problemsetName.isNullOrBlank() || (id >= 100_000 && id !in phases)) continue
                 if (!phase.isNullOrBlank() && phase != "FINISHED") continue
                 if (entry.creationTimeSeconds <= 0 || id <= 0 || problem.index.isNullOrBlank()) {
-                    incomplete = true
+                    if (!pending) incomplete = true
                     continue
                 }
-                byProblem.getOrPut(id to problem.index) { mutableListOf() }.add(entry)
+                val key = id to problem.index
+                // A pending retry can change the result but cannot start the seven-day window.
+                if (pending) {
+                    pendingTimes.getOrPut(key) { mutableListOf() }.add(entry.creationTimeSeconds)
+                } else {
+                    byProblem.getOrPut(key) { mutableListOf() }.add(entry)
+                }
             }
 
             val attempts = mutableListOf<TopicAttempt>()
@@ -83,8 +92,9 @@ data class TopicHistory(
                 val outcome = when {
                     uncertain -> TopicOutcome.UNKNOWN
                     cutoff - start < FOLLOW_UP -> TopicOutcome.PENDING
+                    accepted != null && accepted - start < FOLLOW_UP -> TopicOutcome.ON_TIME
+                    pendingTimes[key].orEmpty().any { it - start in 0L until FOLLOW_UP } -> TopicOutcome.UNKNOWN
                     accepted == null -> TopicOutcome.OPEN
-                    accepted - start < FOLLOW_UP -> TopicOutcome.ON_TIME
                     else -> TopicOutcome.LATE
                 }
                 attempts.add(TopicAttempt(problem, start, accepted, outcome, tags))

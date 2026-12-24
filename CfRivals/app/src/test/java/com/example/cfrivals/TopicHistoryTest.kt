@@ -47,6 +47,58 @@ class TopicHistoryTest {
         assertTrue(history(attempt, cutoff = start - 1).attempts.isEmpty())
     }
 
+    @Test fun retryUsesSubmissionTimeOnceJudgingFinishes() {
+        val cutoff = start + 7 * day + 1
+        val retry = ok(7 * day - 9)
+        fun outcome(verdict: String?) = history(retry.copy(verdict = verdict), attempt, cutoff = cutoff)
+            .attempts.single().outcome
+
+        assertEquals(TopicOutcome.UNKNOWN, outcome("TESTING"))
+        assertEquals(TopicOutcome.UNKNOWN, outcome(null))
+        assertEquals(TopicOutcome.ON_TIME, outcome("OK"))
+        assertEquals(TopicOutcome.OPEN, outcome("WRONG_ANSWER"))
+    }
+
+    @Test fun pendingRetriesRespectTheSevenDayBoundary() {
+        fun pending(id: Long, seconds: Long) = ok(seconds).copy(id = id, verdict = "TESTING")
+        val before = pending(2, -1)
+        val inside = pending(3, 7 * day - 1)
+        val exact = pending(4, 7 * day)
+        val after = pending(5, 7 * day + 1)
+        val row = history(before, attempt, exact, after).attempts.single()
+        assertEquals(start, row.firstAttempt)
+        assertEquals(TopicOutcome.OPEN, row.outcome)
+        assertEquals(TopicOutcome.UNKNOWN, history(after, inside, attempt, before).attempts.single().outcome)
+        val immature = history(attempt, inside, cutoff = inside.creationTimeSeconds)
+        assertEquals(TopicOutcome.PENDING, immature.attempts.single().outcome)
+        assertEquals(history(attempt, cutoff = start), history(attempt, inside, cutoff = start))
+    }
+
+    @Test fun confirmedOnTimeSolveWinsOverPendingRetry() {
+        val retry = ok(day).copy(id = 3, verdict = "TESTING")
+        val late = ok(8 * day)
+        val row = history(attempt, retry, late).attempts.single()
+        assertEquals(TopicOutcome.UNKNOWN, row.outcome)
+        assertEquals(late.creationTimeSeconds, row.firstSolve)
+        assertEquals(TopicOutcome.ON_TIME, history(retry, ok(2 * day), attempt).attempts.single().outcome)
+        val atDeadline = retry.copy(creationTimeSeconds = start + 7 * day)
+        assertEquals(TopicOutcome.LATE, history(attempt, late, atDeadline).attempts.single().outcome)
+    }
+
+    @Test fun pendingRowsCannotIntroduceProblemsOrChangeTheirTags() {
+        val retry = ok(day).copy(verdict = "TESTING", problem = books.copy(tags = listOf("math")))
+        assertEquals(TopicHistory(emptyList()), history(retry))
+        assertEquals(books.tags, history(attempt, retry).attempts.single().tags)
+        for (ignored in listOf(
+            retry.copy(author = party.copy(teamId = 42)),
+            retry.copy(author = party.copy(members = listOf(PartyMember("Lin")))),
+            retry.copy(problem = books.copy(problemsetName = "Training")),
+            retry.copy(verdict = "SKIPPED")
+        )) {
+            assertEquals(history(attempt), history(attempt, ignored))
+        }
+    }
+
     @Test fun unjudgedTeamForeignUnsupportedActiveAndGymEntriesNeverStartAnAttempt() {
         val ignored = listOf(
             attempt.copy(verdict = "TESTING"), attempt.copy(verdict = "SKIPPED"),
