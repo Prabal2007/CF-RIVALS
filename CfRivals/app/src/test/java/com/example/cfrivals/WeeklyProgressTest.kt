@@ -22,6 +22,35 @@ class WeeklyProgressTest {
         assertEquals(data, graph(first, next, first))
     }
 
+    @Test fun namedSolveCannotMoveARegularSolveToSunday() {
+        val named = ac(1, monday - 1, task.copy(problemsetName = "special", rating = 2400))
+        val regular = ac(2, monday)
+        assertEquals(graph(regular), graph(named, regular))
+        assertEquals(graph(regular), graph(regular, named))
+        assertTrue(graph(named).weeks.isEmpty())
+    }
+
+    @Test fun namedSetWithoutARoundLeavesAnExactZero() {
+        val old = monday - 6 * WeeklyProgress.WEEK
+        val named = ac(1, old, task.copy(contestId = 0, problemsetName = "acmsguru"))
+        val pending = named.copy(id = 2, creationTimeSeconds = 0, verdict = null)
+        val progress = WeeklyProgress.fromCatalog("ada", listOf(named, pending), emptyList(), monday)
+        assertEquals(WeeklyProgress(emptyMap(), monday), progress)
+        assertNull(progress.firstWeek)
+
+        val regular = named.copy(problem = named.problem.copy(problemsetName = null))
+        val missing = WeeklyProgress.fromCatalog("ada", listOf(regular), emptyList(), monday)
+        assertTrue(missing.isUncertain(old))
+        assertFalse(missing.isUncertain(monday))
+    }
+
+    @Test fun namedSolveIsExcludedBeforeCheckingItsDate() {
+        val future = ac(1, monday + 2 * WeeklyProgress.WEEK, task.copy(problemsetName = "special"))
+        assertEquals(graph(), graph(future))
+        assertEquals(WeeklyProgress(emptyMap(), monday),
+            WeeklyProgress.fromCatalog("ada", listOf(future), emptyList(), monday))
+    }
+
     @Test fun firstAcceptanceExactlyAtMondayMidnightBelongsToNewWeek() {
         val before = ac(1, monday - 1, task.copy(contestId = 4))
         val atBoundary = ac(2, monday)

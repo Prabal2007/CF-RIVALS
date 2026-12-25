@@ -46,6 +46,30 @@ class WeeklyProgressSessionTest {
 
     @After fun release() = scope.cancel()
 
+    @Test fun bothChartsKeepOnlyTheRegularProblem() {
+        val problem = ac("Ada", monday).problem.copy(problemsetName = "  ")
+        respond = { handle ->
+            val regular = ac(handle, monday).copy(problem = problem)
+            val named = ac(handle, monday - 1).copy(
+                problem = problem.copy(problemsetName = "special", rating = 2400)
+            )
+            if (handle == "Ada") listOf(named, regular)
+            else listOf(regular, named.copy(verdict = "TESTING"))
+        }
+        session.load(pair)
+        session.compare(pair, true)
+
+        val page = WeeklyPage(state.snapshot!!.weekly, state.comparison.weekly!!, null)
+        assertEquals(monday, page.weeks.last().start)
+        assertEquals(setOf(DifficultyBand.BELOW_1200), page.bands)
+        for (bars in listOf(page.weeks.map { it.owner }, page.weeks.map { it.rival!! })) {
+            assertEquals(listOf(0, 0, 0, 1), bars.map { it.total })
+            assertTrue(bars.none { it.uncertain })
+            assertEquals(mapOf(DifficultyBand.BELOW_1200 to 1), bars.last().bands)
+            assertEquals(listOf(problem), bars.last().problems)
+        }
+    }
+
     @Test fun endingPracticeDiscardsLateOwnerResultsBeforeTheyCanUpdateSavedRetries() {
         session.load(pair)
         session.compare(pair, true)

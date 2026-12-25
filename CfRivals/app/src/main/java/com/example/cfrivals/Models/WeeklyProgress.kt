@@ -43,6 +43,7 @@ data class WeeklyProgress(
             val verified = mutableListOf<Submission>()
             // The rival can be requested later. Both graphs end at the owner's cutoff.
             val candidates = submissions.filter {
+                if (!it.problem.problemsetName.isNullOrBlank()) return@filter false
                 require(it.verdict != "OK" || it.creationTimeSeconds <= observedAt) {
                     "An accepted submission is dated in the future."
                 }
@@ -84,6 +85,7 @@ data class WeeklyProgress(
             val earliest = mutableMapOf<Pair<Int, String>, Submission>()
             for (submission in submissions) {
                 val problem = submission.problem
+                if (!problem.problemsetName.isNullOrBlank()) continue
                 if (submission.verdict != "OK" || problem.contestId !in finished ||
                     !submission.author.isIndividualAttemptBy(handle)) continue
                 require(submission.creationTimeSeconds in 1..now && !problem.index.isNullOrBlank()) {
