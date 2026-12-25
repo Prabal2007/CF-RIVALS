@@ -47,7 +47,9 @@
     <string name="saved_remove">Remove</string>
     <string name="saved_remove_title">Remove from Saved?</string>
     <string name="saved_remove_detail">%1$s will be removed from this device. Your Codeforces submissions stay unchanged.</string>
-    <string name="saved_more">Show more problems</string>
+    <string name="saved_range">%1$d–%2$d of %3$d</string>
+    <string name="saved_previous">Previous problems</string>
+    <string name="saved_next">Next problems</string>
     <style name="SavedAction" parent="Widget.Material3.Button.TonalButton">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>

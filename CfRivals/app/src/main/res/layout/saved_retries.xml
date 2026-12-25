@@ -82,6 +82,19 @@
             app:selectionRequired="true"
             app:chipSpacingHorizontal="8dp"
             app:chipSpacingVertical="0dp" />
+        <TextView
+            android:id="@+id/savedRange"
+            style="@style/ReviewText"
+            android:accessibilityLiveRegion="polite"
+            android:textColor="?attr/app_text_primary"
+            android:textStyle="bold"
+            android:visibility="gone" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/previousSaved"
+            style="@style/SavedAction"
+            android:singleLine="false"
+            android:text="@string/saved_previous"
+            android:visibility="gone" />
         <LinearLayout
             android:id="@+id/savedItems"
             android:layout_width="match_parent"
@@ -89,7 +102,9 @@
             android:orientation="vertical" />
         <com.google.android.material.button.MaterialButton
             android:id="@+id/showMoreSaved"
-            style="@style/ReviewAction"
-            android:text="@string/saved_more" />
+            style="@style/SavedAction"
+            android:singleLine="false"
+            android:text="@string/saved_next"
+            android:visibility="gone" />
     </LinearLayout>
 </ScrollView>

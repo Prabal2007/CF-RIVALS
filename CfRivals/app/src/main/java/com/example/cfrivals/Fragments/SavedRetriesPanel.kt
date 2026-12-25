@@ -15,6 +15,7 @@ import com.example.cfrivals.Models.PracticeProfile
 import com.example.cfrivals.Models.RetryChange
 import com.example.cfrivals.Models.RetryQueue
 import com.example.cfrivals.Models.ReviewOutcome
+import com.example.cfrivals.Models.SavedPage
 import com.example.cfrivals.Models.SavedRetry
 import com.example.cfrivals.R
 import com.example.cfrivals.databinding.ItemSavedRetryBinding
@@ -52,11 +53,13 @@ internal class SavedRetriesPanel(
     private val inflater = LayoutInflater.from(context)
     private val date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
     private var filter = Filter.entries.find { it.name == savedState?.getString("savedFilter") } ?: Filter.ALL
-    private var limit = savedState?.getInt("savedLimit", PAGE_SIZE) ?: PAGE_SIZE
+    private var page = savedState?.getInt("savedPage") ?: 0
     private var changesOnly = savedState?.getBoolean("savedChangesOnly") == true
     private var latestRefresh = 0L
     private var dialog: AlertDialog? = null
-    private var target: Pair<Int, String>? = null
+    private var target = savedState?.getString("savedProblemIndex")?.let {
+        savedState.getInt("savedContestId") to it
+    }
 
     init {
         ViewCompat.setAccessibilityHeading(binding.savedHeading, true)
@@ -68,7 +71,8 @@ internal class SavedRetriesPanel(
         binding.savedChanges.setOnClickListener {
             changesOnly = !changesOnly
             filter = Filter.ALL
-            limit = PAGE_SIZE
+            page = 0
+            target = null
             renderList()
         }
     }
@@ -76,6 +80,7 @@ internal class SavedRetriesPanel(
     fun reveal(contestId: Int, index: String) {
         filter = Filter.ALL
         changesOnly = false
+        page = 0
         target = contestId to index
     }
 
@@ -130,7 +135,8 @@ internal class SavedRetriesPanel(
             chip.isChecked = filter == option
             chip.setOnClickListener {
                 filter = option
-                limit = PAGE_SIZE
+                page = 0
+                target = null
                 display(tasks)
             }
         }
@@ -169,29 +175,36 @@ internal class SavedRetriesPanel(
     }
 
     private fun display(tasks: List<SavedRetry>) {
+        val visible = SavedPage(tasks, page, target)
+        page = visible.number
+        if (visible.targetRow == null) target = null
         binding.savedItems.removeAllViews()
-        val position = target?.let { (id, index) -> tasks.indexOfFirst { it.matches(id, index) } }
-        target = null
-        if (position != null && position >= 0) {
-            limit = maxOf(limit, position + 1)
+        for (saved in visible.rows) {
+            val item = ItemSavedRetryBinding.inflate(inflater, binding.savedItems, false)
+            bind(item, saved)
+            binding.savedItems.addView(item.root)
+        }
+        binding.previousSaved.isVisible = visible.start > 0
+        binding.showMoreSaved.isVisible = visible.end < tasks.size
+        binding.savedRange.isVisible = visible.rows.size < tasks.size
+        if (binding.savedRange.isVisible) {
+            binding.savedRange.text = context.getString(
+                R.string.saved_range, visible.start + 1, visible.end, tasks.size
+            )
+        }
+        fun moveTo(number: Int) {
+            target = null
+            page = number
+            display(tasks)
+            binding.root.doOnNextLayout { it.scrollTo(0, binding.savedRange.top) }
+        }
+        binding.previousSaved.setOnClickListener { moveTo(visible.number - 1) }
+        binding.showMoreSaved.setOnClickListener { moveTo(visible.number + 1) }
+        visible.targetRow?.let { index ->
+            val row = binding.savedItems.getChildAt(index)
             binding.root.doOnNextLayout {
-                val row = binding.savedItems.getChildAt(position) ?: return@doOnNextLayout
-                binding.root.scrollTo(0, if (position == 0) 0 else binding.savedItems.top + row.top)
+                if (row.parent == binding.savedItems) it.scrollTo(0, binding.savedItems.top + row.top)
             }
-        }
-        fun append() {
-            val end = minOf(tasks.size, limit)
-            for (index in binding.savedItems.childCount until end) {
-                val item = ItemSavedRetryBinding.inflate(inflater, binding.savedItems, false)
-                bind(item, tasks[index])
-                binding.savedItems.addView(item.root)
-            }
-            binding.showMoreSaved.isVisible = end < tasks.size
-        }
-        append()
-        binding.showMoreSaved.setOnClickListener {
-            limit += PAGE_SIZE
-            append()
         }
     }
 
@@ -264,15 +277,15 @@ internal class SavedRetriesPanel(
 
     fun saveState(out: Bundle) {
         out.putString("savedFilter", filter.name)
-        out.putInt("savedLimit", limit)
+        out.putInt("savedPage", page)
+        target?.let { (id, index) ->
+            out.putInt("savedContestId", id)
+            out.putString("savedProblemIndex", index)
+        }
         out.putBoolean("savedChangesOnly", changesOnly)
     }
 
     fun close() {
         dialog?.dismiss()
-    }
-
-    private companion object {
-        const val PAGE_SIZE = 15
     }
 }
