@@ -20,6 +20,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.example.cfrivals.Fragments.BattleLogFragment
 import com.example.cfrivals.Fragments.HomeFragment
 import com.example.cfrivals.Fragments.SettingsFragment
+import com.example.cfrivals.Models.BattleResult
 import com.example.cfrivals.Models.PracticeProfile
 import com.example.cfrivals.Models.ProfileResult
 import com.example.cfrivals.Models.SESSION_VERSION
@@ -86,7 +87,7 @@ class ProfileEntryScreenTest {
                         tabs.add(R.id.nav_home)
                     }
                     is BattleLogFragment -> {
-                        fragment.loader = { _, _ -> emptyList() }
+                        fragment.loader = { _, _ -> BattleResult(emptyList()) }
                         tabs.add(R.id.nav_battle_log)
                     }
                 }

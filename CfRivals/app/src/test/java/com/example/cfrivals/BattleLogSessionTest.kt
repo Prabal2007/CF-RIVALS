@@ -43,9 +43,11 @@ class BattleLogSessionTest {
     private val emitted = mutableListOf<PracticeState>()
     private val state get() = emitted.last()
     private var read: suspend (PracticeProfile, Boolean) -> List<Problem> = { _, _ -> listOf(a) }
+    private var client: CodeforcesClient? = null
     private val session = BattleLogSession(scope, { profile, refresh ->
         calls.add(profile to refresh)
-        BattleResult(read(profile, refresh))
+        client?.let { readBattleLog(profile, refresh, it, Dispatchers.Unconfined) }
+            ?: BattleResult(read(profile, refresh))
     }, { emitted.add(it) })
 
     @After fun release() {
@@ -139,13 +141,14 @@ class BattleLogSessionTest {
     }
 
     private fun attempt(id: Int, problem: Problem = a, verdict: String = "WRONG_ANSWER") =
-        Submission(id.toLong(), verdict, problem, SubmissionParty("PRACTICE", listOf(PartyMember("Ada")), null))
+        Submission(id.toLong(), verdict, problem, SubmissionParty("PRACTICE", listOf(PartyMember("Ada")), null),
+            100, "TESTS", problem.contestId)
 
     private val pages = mutableListOf<Pair<String, Int>>()
     private var page: suspend (String, Int, Int) -> List<Submission> = { _, _, _ -> emptyList() }
 
     private fun useClient() {
-        val client = CodeforcesClient(object : CodeforcesApi {
+        client = CodeforcesClient(object : CodeforcesApi {
             override suspend fun getUsers(handles: String): Response<CFResponse<User>> {
                 assertEquals("Ada;Lin", handles)
                 return Response.success(CFResponse("OK", listOf(User("Ada", 1200, "", ""), User("Lin", 1300, "", ""))))
@@ -160,7 +163,22 @@ class BattleLogSessionTest {
                 return Response.success(CFResponse("OK", page(handle, from, count)))
             }
         }, minIntervalMillis = 0)
-        read = { profile, refresh -> readBattleLog(profile, refresh, client, Dispatchers.Unconfined).problems }
+    }
+
+    @Test fun soloStaysIncompleteUntilThePendingVerdictSettles() {
+        useClient()
+        val pending = attempt(3, verdict = "TESTING")
+        page = { _, _, _ -> listOf(pending, attempt(2, b), attempt(1)) }
+        session.load(solo)
+        assertEquals(PracticeState(solo, BattlePhase.READY, listOf(b), uncertain = true), state)
+
+        page = { _, _, _ -> throw IOException("Offline") }
+        session.load(solo, refresh = true)
+        assertEquals(PracticeState(solo, BattlePhase.FAILED, listOf(b), uncertain = true), state)
+
+        page = { _, _, _ -> listOf(pending.copy(verdict = "OK"), attempt(2, b), attempt(1)) }
+        session.load(solo, refresh = true)
+        assertEquals(PracticeState(solo, BattlePhase.READY, listOf(b)), state)
     }
 
     @Test fun pageElevenFailureAndChangedVerdictKeepTheListUntilCompleteRetry() {

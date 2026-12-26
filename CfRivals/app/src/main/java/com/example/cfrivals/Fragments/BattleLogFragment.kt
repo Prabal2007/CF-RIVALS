@@ -13,6 +13,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.cfrivals.Adapter.ProblemAdapter
 import com.example.cfrivals.Models.BattleLogViewModel
 import com.example.cfrivals.Models.BattlePhase
+import com.example.cfrivals.Models.BattleResult
 import com.example.cfrivals.Models.PracticeProfile
 import com.example.cfrivals.Models.PracticeState
 import com.example.cfrivals.Models.Problem
@@ -22,7 +23,7 @@ import com.google.android.material.color.MaterialColors
 
 class BattleLogFragment : Fragment() {
     private val model: BattleLogViewModel by viewModels()
-    internal var loader: (suspend (PracticeProfile, Boolean) -> List<Problem>)? = null
+    internal var loader: (suspend (PracticeProfile, Boolean) -> BattleResult)? = null
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View =
         FragmentBattleLogBinding.inflate(inflater, container, false).root
@@ -63,7 +64,7 @@ class BattleLogFragment : Fragment() {
             if (state.profile != profile) return@observe
             val problems = state.problems
             binding.pairExclusions.isVisible = profile.isPair && state.excluded
-            binding.battleUncertain.isVisible = profile.isPair && state.uncertain
+            binding.battleUncertain.isVisible = state.uncertain
             // Keep the same adapter on refresh, cancellation and failure to preserve scroll and focus.
             if (displayed !== problems) {
                 binding.rvNotSolved.adapter = problems?.let { ProblemAdapter(it, showId = true) }
@@ -72,7 +73,7 @@ class BattleLogFragment : Fragment() {
             binding.rvNotSolved.isVisible = !problems.isNullOrEmpty()
             binding.txtEmptyState.isVisible = problems?.isEmpty() == true
             binding.txtEmptyState.setText(when {
-                profile.isPair && state.uncertain -> R.string.battle_incomplete_empty
+                state.uncertain -> R.string.battle_incomplete_empty
                 state.phase != BattlePhase.READY -> R.string.battle_last_empty
                 profile.isPair -> R.string.battle_pair_empty
                 else -> R.string.solo_no_problems
@@ -100,8 +101,8 @@ class BattleLogFragment : Fragment() {
             BattlePhase.READY -> {
                 val count = requireNotNull(state.problems).size
                 when {
-                    state.profile.isPair && state.uncertain && count == 0 -> getString(R.string.battle_incomplete_status)
-                    state.profile.isPair && state.uncertain -> getString(R.string.battle_confirmed_count, count)
+                    state.uncertain && count == 0 -> getString(R.string.battle_incomplete_status)
+                    state.uncertain -> getString(R.string.battle_confirmed_count, count)
                     else -> resources.getQuantityString(R.plurals.battle_total, count, count)
                 }
             }

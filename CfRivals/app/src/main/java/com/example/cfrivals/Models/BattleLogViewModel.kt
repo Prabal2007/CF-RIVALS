@@ -9,12 +9,12 @@ import com.example.cfrivals.Api.RetrofitClient
 class BattleLogViewModel : ViewModel() {
     private val result = MutableLiveData<PracticeState>()
     val state: LiveData<PracticeState> = result
-    internal var loader: (suspend (PracticeProfile, Boolean) -> List<Problem>)? = null
+    internal var loader: (suspend (PracticeProfile, Boolean) -> BattleResult)? = null
 
     private val session = BattleLogSession(
         scope = viewModelScope,
         loadProblems = { profile, refresh ->
-            loader?.invoke(profile, refresh)?.let { BattleResult(it) }
+            loader?.invoke(profile, refresh)
                 ?: readBattleLog(profile, refresh, RetrofitClient.instance)
         },
         onState = { result.value = it }

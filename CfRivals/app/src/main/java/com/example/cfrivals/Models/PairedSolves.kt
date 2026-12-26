@@ -21,7 +21,7 @@ internal data class PairedSolves(
             if (me.isEmpty() || other.isEmpty() || me.equals(other, true) || checkedAt <= 0) {
                 return PairedSolves(0, 0, emptyList(), myCountUncertain = true, rivalCountUncertain = true)
             }
-            val rounds = contests.groupBy { it.id }.mapValues { it.value.distinct().singleOrNull() }
+            val rounds = contests.roundsById()
             val left = IndividualHistory(me, mine, rounds, checkedAt)
             val right = IndividualHistory(other, theirs, rounds, checkedAt)
             return PairedSolves(
@@ -35,14 +35,17 @@ internal data class PairedSolves(
     }
 }
 
+internal fun List<Contest>.roundsById() = groupBy { it.id }.mapValues { it.value.distinct().singleOrNull() }
+
 private typealias ProblemKey = Pair<Int, String>
 
 private val unfinishedPhases = setOf("BEFORE", "CODING", "PENDING_SYSTEM_TEST", "SYSTEM_TEST")
 
-private class IndividualHistory(
+internal class IndividualHistory(
     handle: String, history: List<Submission>, rounds: Map<Int, Contest?>, checkedAt: Long
 ) {
     val solved = linkedMapOf<ProblemKey, Problem>()
+    private val retries = linkedMapOf<ProblemKey, Problem>()
     private val unresolved = mutableSetOf<ProblemKey>()
     private val missingIndex = mutableSetOf<Int>()
     private var missingRound = false
@@ -53,6 +56,8 @@ private class IndividualHistory(
 
     fun canSuggest(key: ProblemKey) =
         !missingRound && key.first !in missingIndex && key !in unresolved && key !in solved
+
+    fun unfinished() = retries.filterKeys(::canSuggest).values.toList()
 
     init {
         val candidates = mutableListOf<Submission>()
@@ -98,7 +103,9 @@ private class IndividualHistory(
             val record = evidence.record(handle, problem.contestId, problem.index)
             if (record == null) {
                 unresolved.add(key)
-            } else if (record.acceptance != null && entry.verdict == "OK") {
+            } else if (record.acceptance == null) {
+                retries.putIfAbsent(key, record.problem)
+            } else if (entry.verdict == "OK") {
                 // Preserve the rival's history order and keep a single display row per problem.
                 solved.putIfAbsent(key, record.problem)
             }

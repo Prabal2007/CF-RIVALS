@@ -90,14 +90,13 @@ class CodeforcesClientTest {
     }
 
     @Test
-    fun contestReviewReadsTimingWhilePracticeOnlyReceivesFinishedIds() = runBlocking {
+    fun regularContestsKeepPhaseAndTimingForPractice() = runBlocking {
         val regular = listOf(
             Contest(12, "CODING", "Live", 100, 60),
             Contest(11, "FINISHED", "Earlier", 20, 60)
         )
         val source = client(10, regular) { _, _ -> error("This test only reads contest metadata") }
         assertEquals(regular, source.getRegularContests())
-        assertEquals(setOf(11), source.getFinishedContestIds())
     }
 
     @Test

@@ -18,6 +18,7 @@ import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.cfrivals.Fragments.BattleLogFragment
+import com.example.cfrivals.Models.BattleResult
 import com.example.cfrivals.Models.PracticeProfile
 import com.example.cfrivals.Models.Problem
 import com.example.cfrivals.Models.SESSION_VERSION
@@ -36,7 +37,7 @@ class BattleRefreshScreenTest {
 
     private fun withBoard(
         rival: String? = null,
-        load: suspend (PracticeProfile, Boolean) -> List<Problem>,
+        load: suspend (PracticeProfile, Boolean) -> BattleResult,
         test: (ActivityScenario<MainActivity>) -> Unit
     ) {
         val keys = listOf("my_handle", "rival_handle", "practice_demo", SESSION_VERSION)
@@ -110,7 +111,9 @@ class BattleRefreshScreenTest {
     @Test fun firstLoadCanBeCancelledAndRetriedFromTheKeyboard() {
         val initial = CompletableDeferred<List<Problem>>()
         val calls = AtomicInteger()
-        withBoard(load = { _, _ -> if (calls.incrementAndGet() == 1) initial.await() else rows }) { screen ->
+        withBoard(load = { _, _ ->
+            BattleResult(if (calls.incrementAndGet() == 1) initial.await() else rows)
+        }) { screen ->
             screen.action(R.string.battle_cancel, R.string.battle_loading)
             screen.noResultsYet()
             screen.onActivity { assertTrue(it.findViewById<View>(R.id.btnRetry).requestFocusFromTouch()) }
@@ -133,12 +136,13 @@ class BattleRefreshScreenTest {
         val cancelled = CompletableDeferred<List<Problem>>()
         val calls = AtomicInteger()
         withBoard(load = { _, _ ->
-            when (calls.incrementAndGet()) {
+            val problems = when (calls.incrementAndGet()) {
                 1 -> rows
                 2 -> slow.await()
                 3 -> cancelled.await()
                 else -> emptyList()
             }
+            BattleResult(problems)
         }) { screen ->
             screen.action(R.string.battle_refresh)
             screen.onActivity {
@@ -171,7 +175,9 @@ class BattleRefreshScreenTest {
     }
 
     @Test fun firstFailureDoesNotClaimTheStudentHasCaughtUp() {
-        withBoard(load = { _, refresh -> if (refresh) rows else throw IOException("Offline") }) { screen ->
+        withBoard(load = { _, refresh ->
+            if (refresh) BattleResult(rows) else throw IOException("Offline")
+        }) { screen ->
             screen.action(R.string.battle_retry, R.string.battle_first_failed)
             screen.noResultsYet()
             onView(withId(R.id.btnRetry)).perform(click())
@@ -180,11 +186,55 @@ class BattleRefreshScreenTest {
         }
     }
 
+    @Test fun soloKeepsUnverifiedResultsDistinctFromAnEmptyList() {
+        val pending = CompletableDeferred<BattleResult>()
+        val calls = AtomicInteger()
+        withBoard(load = { _, _ ->
+            when (calls.incrementAndGet()) {
+                1 -> BattleResult(rows.take(1), uncertain = true)
+                2 -> throw IOException("Offline")
+                3 -> pending.await()
+                4 -> BattleResult(emptyList(), uncertain = true)
+                else -> BattleResult(emptyList())
+            }
+        }) { screen ->
+            val refresh = onView(withId(R.id.btnRetry))
+            val warning = onView(withId(R.id.battleUncertain))
+            screen.action(R.string.battle_refresh)
+            onView(withId(R.id.pairScope)).check(matches(withEffectiveVisibility(Visibility.GONE)))
+            val count = context.getString(R.string.battle_confirmed_count, 1)
+            onView(withId(R.id.battleStatus)).check(matches(withText(count)))
+            warning.check(matches(isDisplayed()))
+            screen.atRow(0)
+
+            refresh.perform(click())
+            screen.action(R.string.battle_retry, R.string.battle_failed)
+            warning.check(matches(isDisplayed()))
+            screen.atRow(0)
+            refresh.perform(click())
+            screen.action(R.string.battle_cancel, R.string.battle_refreshing)
+            refresh.perform(click())
+            screen.action(R.string.battle_retry, R.string.battle_cancelled)
+            pending.complete(BattleResult(emptyList()))
+            warning.check(matches(isDisplayed()))
+            screen.atRow(0)
+
+            refresh.perform(click())
+            screen.action(R.string.battle_refresh, R.string.battle_incomplete_status)
+            warning.check(matches(isDisplayed()))
+            onView(withText(R.string.battle_incomplete_empty)).check(matches(isDisplayed()))
+            refresh.perform(click())
+            screen.action(R.string.battle_refresh)
+            warning.check(matches(withEffectiveVisibility(Visibility.GONE)))
+            onView(withText(R.string.solo_no_problems)).check(matches(isDisplayed()))
+        }
+    }
+
     @Test fun switchingFromAPairToTheDemoDiscardsRowsAndOutstandingWork() {
         val waiting = CompletableDeferred<List<Problem>>()
         withBoard(rival = "TestRival", load = { profile, refresh ->
             check(profile == PracticeProfile("TestSolo", "TestRival"))
-            if (refresh) waiting.await() else rows
+            BattleResult(if (refresh) waiting.await() else rows)
         }) { screen ->
             screen.action(R.string.battle_refresh)
             screen.atRow(0)

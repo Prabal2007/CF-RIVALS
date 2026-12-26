@@ -42,9 +42,6 @@ class CodeforcesClient(
         return changes
     }
 
-    suspend fun getFinishedContestIds(): Set<Int> =
-        getRegularContests().filter { it.phase == "FINISHED" }.mapTo(mutableSetOf()) { it.id }
-
     suspend fun getRegularContests(): List<Contest> {
         val response = paced { api.getContests(gym = false) }
         val body = response.body()

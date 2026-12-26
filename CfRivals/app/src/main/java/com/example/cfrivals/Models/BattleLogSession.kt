@@ -104,8 +104,10 @@ internal suspend fun readBattleLog(
         val history = client.getSubmissionHistory(mine)
         currentCoroutineContext().ensureActive()
         if (history.isEmpty()) return BattleResult(emptyList())
-        val finished = client.getFinishedContestIds()
-        return withContext(worker) { BattleResult(SoloPractice.unfinished(mine, history, finished)) }
+        val contests = client.getRegularContests()
+        check(contests.isNotEmpty())
+        val checkedAt = System.currentTimeMillis() / 1000
+        return withContext(worker) { SoloPractice.unfinished(mine, history, contests, checkedAt) }
     }
 
     val solves = CFSessionCache.read(profile, refresh, { client }, worker).solves
