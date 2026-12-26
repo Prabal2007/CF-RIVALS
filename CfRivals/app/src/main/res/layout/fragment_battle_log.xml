@@ -45,6 +45,15 @@
                 android:textSize="14sp" />
 
             <TextView
+                android:id="@+id/soloSync"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:textColor="?attr/app_text_secondary"
+                android:textSize="14sp"
+                android:visibility="gone" />
+
+            <TextView
                 android:id="@+id/pairScope"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

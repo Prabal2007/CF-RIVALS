@@ -21,7 +21,10 @@ data class PracticeState(
     // An empty list means caught up only when the comparison is complete.
     val problems: List<Problem>? = null,
     val uncertain: Boolean = false,
-    val excluded: Boolean = false
+    val excluded: Boolean = false,
+    val syncedAt: Long? = null,
+    val offlineSaveFailed: Boolean = false,
+    val restoring: Boolean = false
 )
 
 internal data class BattleResult(
@@ -30,12 +33,16 @@ internal data class BattleResult(
     val excluded: Boolean = false
 )
 
-/** One in-flight read and at most one complete list, scoped to this Battle Log. */
+/** A restored Solo list remains visible until a new history read succeeds. */
 internal class BattleLogSession(
     private val scope: CoroutineScope,
     private val loadProblems: suspend (PracticeProfile, Boolean) -> BattleResult,
-    private val onState: (PracticeState) -> Unit
+    private val onState: (PracticeState) -> Unit,
+    private val cache: SoloCache? = null,
+    private val currentVersion: (PracticeProfile) -> Long? = { 0L },
+    private val clock: () -> Long = System::currentTimeMillis
 ) {
+    private var version: Long? = null
     private var request: Job? = null
     private var state: PracticeState? = null
         set(value) {
@@ -44,11 +51,13 @@ internal class BattleLogSession(
         }
 
     fun load(profile: PracticeProfile, refresh: Boolean = false) {
-        val previous = state?.takeIf { it.profile == profile }
+        val stamp = currentVersion(profile) ?: return
+        val previous = state?.takeIf { it.profile == profile && version == stamp }
         // Reattaching after rotation must never restart an interrupted load.
         if (previous != null && (!refresh || previous.phase == BattlePhase.LOADING)) return
         request?.cancel()
         request = null
+        version = stamp
         if (profile.demo) {
             state = PracticeState(profile, BattlePhase.READY, SoloPractice.sample())
             return
@@ -58,37 +67,60 @@ internal class BattleLogSession(
             return
         }
 
-        val loading = previous?.copy(phase = BattlePhase.LOADING)
+        fun current() = currentVersion(profile) == stamp
+        val owner = profile.localKey?.takeUnless { profile.isPair }
+        val restore = cache != null && owner != null && previous == null
+        var loading = previous?.copy(phase = BattlePhase.LOADING)
             ?: PracticeState(profile, BattlePhase.LOADING)
         // Install the job before publishing so even an immediate Cancel is effective.
         val pending = scope.launch(start = CoroutineStart.LAZY) {
+            if (restore) {
+                val saved = cache.read(owner, stamp)
+                ensureActive()
+                if (!current()) return@launch
+                if (saved != null) loading = loading.copy(
+                    problems = saved.problems, uncertain = saved.uncertain, syncedAt = saved.syncedAt
+                )
+                state = loading
+                ensureActive()
+            }
             val result = try {
                 loadProblems(profile, refresh)
             } catch (cancel: CancellationException) {
                 // A reader may cancel itself. A cancelled job already has a caller
                 // handling the new state (stop, profile change, or scope teardown).
-                if (isActive) state = loading.copy(phase = BattlePhase.CANCELLED)
+                if (isActive && current()) state = loading.copy(phase = BattlePhase.CANCELLED)
                 throw cancel
             } catch (_: Exception) {
                 ensureActive()
-                state = loading.copy(phase = BattlePhase.FAILED)
+                if (current()) state = loading.copy(phase = BattlePhase.FAILED)
                 return@launch
             }
             ensureActive()
-            state = PracticeState(
+            if (!current()) return@launch
+            val ready = PracticeState(
                 profile, BattlePhase.READY, result.problems, result.uncertain, result.excluded
             )
+            if (cache == null || owner == null) {
+                state = ready
+                return@launch
+            }
+            // A full import may contain pending verdicts. Persist the warning with its filtered rows.
+            val snapshot = SoloSnapshot(result.problems, result.uncertain, clock())
+            val saved = cache.save(owner, stamp, snapshot, ::current)
+            ensureActive()
+            if (current()) state = ready.copy(syncedAt = snapshot.syncedAt, offlineSaveFailed = !saved)
         }
         request = pending
-        state = loading
+        state = if (restore) loading.copy(restoring = true) else loading
         pending.start()
     }
 
     fun cancel() {
-        val loading = state?.takeIf { it.phase == BattlePhase.LOADING } ?: return
+        val loading = state?.takeIf { it.phase == BattlePhase.LOADING && !it.restoring } ?: return
         request?.cancel()
         request = null
-        state = loading.copy(phase = BattlePhase.CANCELLED)
+        if (currentVersion(loading.profile) == version) state = loading.copy(phase = BattlePhase.CANCELLED)
     }
 }
 

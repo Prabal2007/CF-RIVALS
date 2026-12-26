@@ -20,6 +20,8 @@ import com.example.cfrivals.Models.Problem
 import com.example.cfrivals.R
 import com.example.cfrivals.databinding.FragmentBattleLogBinding
 import com.google.android.material.color.MaterialColors
+import java.text.DateFormat
+import java.util.Date
 
 class BattleLogFragment : Fragment() {
     private val model: BattleLogViewModel by viewModels()
@@ -86,6 +88,13 @@ class BattleLogFragment : Fragment() {
 
     private fun renderControls(binding: FragmentBattleLogBinding, state: PracticeState) {
         val previous = state.problems != null
+        binding.soloSync.isVisible = state.syncedAt != null
+        binding.soloSync.text = state.syncedAt?.let { at ->
+            val time = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+            val label = if (state.offlineSaveFailed) R.string.solo_not_saved else R.string.solo_last_sync
+            getString(label, time.format(Date(at)))
+        }
+        binding.btnRetry.isEnabled = !state.restoring
         binding.progressBar.isVisible = state.phase == BattlePhase.LOADING
         binding.btnRetry.setText(when (state.phase) {
             BattlePhase.LOADING -> R.string.battle_cancel

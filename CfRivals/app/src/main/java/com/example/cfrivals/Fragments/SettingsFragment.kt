@@ -234,7 +234,7 @@ class SettingsFragment : Fragment() {
     }
 
     private fun profileChanged() {
-        sessionEnd.acknowledge()
+        sessionEnd.profileChanged(prefs.getLong(SESSION_VERSION, 0))
         (requireActivity() as MainActivity).onPracticeProfileChanged()
     }
 

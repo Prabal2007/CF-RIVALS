@@ -53,6 +53,7 @@ internal class SessionEnd(application: Application) : AndroidViewModel(applicati
                 fun prefs(name: String) = app.getSharedPreferences(name, Context.MODE_PRIVATE)
                 val active = prefs("CF_PREFS")
                 try {
+                    if (PracticeProfile.read(active) != profile || !SoloFile(app).clear()) return@withContext false
                     endPractice(profile, removeData, { PracticeProfile.read(active) },
                         { key -> prefs("saved_retries").edit().remove(key).commit() },
                         { key -> prefs("practice_levels").edit().remove(key).commit() }
@@ -79,7 +80,8 @@ internal class SessionEnd(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    fun acknowledge() {
+    fun profileChanged(version: Long) {
         if (result.value != EndState.WRITING) result.value = EndState.IDLE
+        viewModelScope.launch { SoloFile(getApplication()).discardOldSession(version) }
     }
 }

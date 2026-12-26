@@ -1,5 +1,7 @@
 <resources>
     <string name="battle_title">Catch up</string>
+    <string name="solo_last_sync">Last sync · %1$s</string>
+    <string name="solo_not_saved">Last sync · %1$s\nCouldn’t save this list offline.</string>
     <string name="battle_pair">Solved by %1$s and still open for %2$s.</string>
     <string name="battle_pair_empty">No new problems to catch up on.</string>
     <string name="battle_incomplete">Some results are unverified. Refresh to check again.</string>

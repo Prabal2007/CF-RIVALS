@@ -44,7 +44,8 @@ class BattleRefreshScreenTest {
         val before = keys.associateWith { prefs.all[it] }
         try {
             // Start in the demo so the synthetic handles can never trigger the normal startup lookup.
-            check(prefs.edit().putBoolean("practice_demo", true).commit())
+            check(prefs.edit().putBoolean("practice_demo", true)
+                .putLong(SESSION_VERSION, SystemClock.elapsedRealtimeNanos()).commit())
             ActivityScenario.launch(MainActivity::class.java).use { screen ->
                 onView(withText(R.string.sample_subtitle)).check(matches(isDisplayed()))
                 check(prefs.edit().putString("my_handle", "TestSolo").putString("rival_handle", rival)
