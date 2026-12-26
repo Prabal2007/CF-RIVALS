@@ -245,7 +245,7 @@ class BattleRefreshScreenTest {
             onView(withId(R.id.btnDemo)).perform(scrollTo(), click())
             onView(withText(R.string.sample_subtitle)).check(matches(isDisplayed()))
             waiting.complete(rows.reversed())
-            onView(withText("A. Watermelon")).check(matches(isDisplayed()))
+            onView(withText("B. Interesting drink")).check(matches(isDisplayed()))
             onView(withText("A. Practice item 0")).check(doesNotExist())
             onView(withText("A. Practice item 39")).check(doesNotExist())
         }

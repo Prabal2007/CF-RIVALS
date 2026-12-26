@@ -19,15 +19,16 @@ private fun demoReview(now: Long, rival: Boolean): ContestReview {
     val practice = contestant.copy(participantType = "PRACTICE")
     val a = Problem(4, "A", "Watermelon", 800)
     val b = Problem(4, "B", "Before an Exam", 1200)
-    val c = Problem(4, "C", "Registration System", 1300)
-    val d = Problem(4, "D", "Mysterious Present", 1700)
+    val c = Problem(4, "C", "Registration System", 1300, listOf("hashing", "implementation"))
+    val d = Problem(4, "D", "Mysterious Present", 1700, listOf("dp", "sortings"))
     val theatre = Problem(1, "A", "Theatre Square", 1000)
     val events = if (rival) listOf(
         Submission(9, "OK", a, contestant, start + 300, "TESTS", 4),
         Submission(10, "WRONG_ANSWER", b, contestant, start + 900, "TESTS", 4),
         Submission(11, "OK", c, contestant, start + 1800, "TESTS", 4),
         Submission(12, "TIME_LIMIT_EXCEEDED", d, contestant, start + 4800, "TESTS", 4),
-        Submission(13, "OK", b, practice, start + 2 * day, "TESTS", 4)
+        Submission(13, "OK", b, practice, start + 2 * day, "TESTS", 4),
+        Submission(14, "OK", a, practice, start + 8 * day, "TESTS", 4)
     ) else listOf(
         Submission(1, "OK", theatre, contestant, earlier + 300, "PRETESTS", 1),
         Submission(2, "OK", a, contestant, start + 600, "TESTS", 4),

@@ -50,10 +50,8 @@ class WeeklyComparisonScreenTest {
         onView(withTagValue(equalTo<Any>(previous)))
             .perform(scrollTo())
             .check(matches(isClickable()))
-            .check(matches(withContentDescription(containsString("Ada"))))
-            .check(matches(withContentDescription(containsString("2 problems"))))
-            .check(matches(withContentDescription(containsString("Lin"))))
-            .check(matches(withContentDescription(containsString("3 problems"))))
+            .check(matches(withContentDescription(containsString("Ada, 2 problems"))))
+            .check(matches(withContentDescription(containsString("Lin, 1 problem"))))
             .perform(click())
     }
 
@@ -62,21 +60,19 @@ class WeeklyComparisonScreenTest {
             comparePreviousWeek()
             onView(withId(R.id.ownerProblems))
                 .check(matches(isChecked()))
-                .check(matches(withText(containsString("Ada"))))
-                .check(matches(withText(containsString("2"))))
-            onView(withText(containsString("Theatre Square"))).check(matches(isDisplayed()))
+                .check(matches(withText("Ada · 2 problems")))
+            onView(withText("D. Mysterious Present")).check(matches(isDisplayed()))
             onView(withText("Unrated · 1 problem")).check(matches(isDisplayed()))
             onView(withId(R.id.rivalProblems))
-                .check(matches(withText(containsString("Lin"))))
-                .check(matches(withText(containsString("3"))))
+                .check(matches(withText("Lin · 1 problem")))
                 .perform(click())
-            onView(withText("Rating 800 · 1 problem")).check(matches(isDisplayed()))
-            onView(withText(containsString("Watermelon"))).check(matches(isDisplayed()))
+            onView(withText("Rating 1100 · 1 problem")).check(matches(isDisplayed()))
+            onView(withText("B. Interesting drink")).check(matches(isDisplayed()))
             screen.recreate()
             onView(withId(R.id.rivalProblems)).check(matches(isChecked()))
-            onView(withText(containsString("Watermelon"))).check(matches(isDisplayed()))
+            onView(withText("B. Interesting drink")).check(matches(isDisplayed()))
             onView(withId(R.id.ownerProblems)).perform(click())
-            onView(withText(containsString("Theatre Square"))).check(matches(isDisplayed()))
+            onView(withText("D. Mysterious Present")).check(matches(isDisplayed()))
             pressBack()
             onView(withId(R.id.compareSwitch)).perform(scrollTo()).check(matches(isChecked())).perform(click())
             onView(withId(R.id.compareSwitch)).check(matches(isNotChecked()))
@@ -118,12 +114,12 @@ class WeeklyComparisonScreenTest {
             }
             instrumentation.addMonitor(monitor)
             try {
-                onView(withText(containsString("Watermelon"))).perform(click())
+                onView(withText("B. Interesting drink")).perform(click())
             } finally {
                 instrumentation.removeMonitor(monitor)
             }
             assertEquals(Intent.ACTION_VIEW, request?.action)
-            assertEquals("https://codeforces.com/contest/4/problem/A", request?.dataString)
+            assertEquals("https://codeforces.com/contest/706/problem/B", request?.dataString)
         }
     }
 }

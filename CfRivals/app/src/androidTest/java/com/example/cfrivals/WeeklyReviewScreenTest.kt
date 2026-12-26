@@ -1,9 +1,12 @@
 package com.example.cfrivals
 
 import android.content.Context
+import android.graphics.Rect
+import android.view.View
 import android.widget.TextView
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModelProvider
+import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
@@ -66,10 +69,24 @@ class WeeklyReviewScreenTest {
         return title
     }
 
+    private fun visibleProblem(list: Int, identity: String) {
+        onView(allOf(isDescendantOfA(withId(list)), withContentDescription(containsString(identity))))
+            .check(matches(isDisplayed()))
+    }
+
     @Test fun savedRetryReturnsToTheRoundTimelineAndTheSameWeekAfterRecreation() {
         ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            onView(withId(R.id.battleUncertain)).check(matches(withText(R.string.sample_unconfirmed)))
+            screen.onActivity { it.findViewById<RecyclerView>(R.id.rvNotSolved).scrollToPosition(1) }
+            visibleProblem(R.id.rvNotSolved, "4C · Rating 1300, Registration System")
             val week = screen.openWeek(2)
-            onView(withId(R.id.weekRounds)).perform(click())
+            onView(withId(R.id.weekSummary)).check(matches(withText(containsString("4 problems"))))
+            // The contest card and the first rating header precede the first solve.
+            screen.onActivity { it.findViewById<RecyclerView>(R.id.problemList).scrollToPosition(2) }
+            visibleProblem(R.id.problemList, "4A · Rating 800, Watermelon")
+            screen.onActivity { it.findViewById<RecyclerView>(R.id.problemList).scrollToPosition(0) }
+            onView(withId(R.id.weekRounds)).check(matches(withContentDescription(containsString("Practice round 4"))))
+                .perform(click())
             onView(withId(R.id.roundName)).check(matches(withText("Practice round 4")))
             onView(withText("Open · 1")).perform(scrollTo(), click())
             onView(withText("C. Registration System")).perform(scrollTo()).check(matches(isDisplayed()))
@@ -95,14 +112,19 @@ class WeeklyReviewScreenTest {
         }
     }
 
-    @Test fun emptyOwnerWeekOpensItsOwnRoundEvenWhenOnlyAnotherRoundIsShared() {
+    @Test fun uncertainOwnerWeekOpensItsOwnRoundEvenWhenOnlyAnotherRoundIsShared() {
         ActivityScenario.launch(MainActivity::class.java).use { screen ->
             val week = screen.openWeek(3, compare = true)
-            onView(withId(R.id.weekSummary)).check(matches(withText(R.string.progress_week_empty)))
-            onView(withId(R.id.weekRounds)).check(matches(isDisplayed()))
+            onView(withId(R.id.weekSummary)).check(matches(withText(R.string.weekly_partial_list)))
+            onView(withId(R.id.weekRoundsTitle)).check(matches(withText("Practice round 1")))
             onView(withId(R.id.rivalProblems)).perform(click())
             onView(allOf(withId(R.id.weekRounds), withEffectiveVisibility(Visibility.VISIBLE))).check(doesNotExist())
             onView(withId(R.id.ownerProblems)).perform(click())
+            // The unverified-results notice can leave the action below the fold at large text sizes.
+            screen.onActivity {
+                val button = it.findViewById<View>(R.id.weekRounds)
+                button.requestRectangleOnScreen(Rect(0, 0, button.width, button.height), true)
+            }
             onView(withId(R.id.weekRounds)).perform(click())
             onView(withId(R.id.roundName)).check(matches(withText("Practice round 1")))
             onView(withId(R.id.backToWeek)).perform(scrollTo(), click())

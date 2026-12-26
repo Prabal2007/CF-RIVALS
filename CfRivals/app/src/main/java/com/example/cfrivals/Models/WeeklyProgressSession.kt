@@ -60,7 +60,7 @@ internal class WeeklyProgressSession(
         if (profile.demo) {
             val now = clock()
             val demo = DemoPractice(now)
-            val snapshot = ProgressSnapshot(weeklyDemo(now), demo.review, now, demo.topics, demo.practice, demo.levels)
+            val snapshot = ProgressSnapshot(demo.weekly, demo.review, now, demo.topics, demo.practice, demo.levels)
             publish(profile, snapshot, null, comparison.enabled)
             return
         }
@@ -150,7 +150,7 @@ internal class WeeklyProgressSession(
             showRival(
                 ComparisonLoad(
                     enabled = true,
-                    weekly = weeklyRivalDemo(snapshot.checkedAt),
+                    weekly = demo.weekly,
                     topics = demo.topics,
                     review = demo.review,
                     levels = demo.levels

@@ -5,6 +5,7 @@
     <string name="battle_pair">Solved by %1$s and still open for %2$s.</string>
     <string name="battle_pair_empty">No new problems to catch up on.</string>
     <string name="battle_incomplete">Some results are unverified. Refresh to check again.</string>
+    <string name="sample_unconfirmed">Theatre Square only passed pretests. It stays out of retries and weekly solves until the result is final.</string>
     <string name="battle_incomplete_status">Incomplete</string>
     <string name="battle_incomplete_empty">No verified suggestions yet.</string>
     <string name="battle_confirmed_count">%1$d confirmed</string>

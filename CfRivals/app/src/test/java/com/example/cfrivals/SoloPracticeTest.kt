@@ -115,7 +115,16 @@ class SoloPracticeTest {
         assertEquals(BattleResult(emptyList(), uncertain = true), solo(listOf(wrong, other, unknown)))
     }
 
-    @Test fun offlineDemoUsesTheSameRulesAndOpensRealProblems() {
-        assertEquals(listOf(4, 1), SoloPractice.sample().map { it.contestId })
+    @Test fun demoRetriesAgreeWithTheContestAndPracticeHistory() {
+        val demo = DemoPractice(1_797_379_200L)
+        val solo = demo.solo
+        assertEquals(listOf(706 to "B", 4 to "C", 617 to "A"), solo.problems.map { it.contestId to it.index })
+        val round = demo.review.rounds.single { it.id == 4 }
+        val open = round.problems.single { it.outcome == ReviewOutcome.OPEN }
+        assertEquals(open.problem, solo.problems.single { it.contestId == 4 })
+        val evidence = requireNotNull(demo.practice)
+        for (problem in solo.problems) {
+            assertEquals(problem, evidence.record("demo", problem.contestId, problem.index)?.problem)
+        }
     }
 }

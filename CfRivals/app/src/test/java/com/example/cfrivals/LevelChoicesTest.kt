@@ -13,7 +13,7 @@ class LevelChoicesTest {
     @Test fun chartAndChoicesUseDifferentWindowsAndEveryFilterAgreesWithTheRow() {
         val demo = DemoPractice(now)
         val rival = DemoPractice(now, true)
-        val snapshot = ProgressSnapshot(weeklyDemo(now), demo.review, now, demo.topics, demo.practice, demo.levels)
+        val snapshot = ProgressSnapshot(demo.weekly, demo.review, now, demo.topics, demo.practice, demo.levels)
         val page = LevelPage(snapshot.levels, rival.levels, now, null, 1100)
         val row = page.mine.first()
         assertEquals(2, row.eligible)

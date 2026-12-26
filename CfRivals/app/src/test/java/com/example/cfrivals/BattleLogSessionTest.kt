@@ -15,7 +15,6 @@ import com.example.cfrivals.Models.PracticeProfile
 import com.example.cfrivals.Models.PracticeState
 import com.example.cfrivals.Models.Problem
 import com.example.cfrivals.Models.RatingChange
-import com.example.cfrivals.Models.SoloPractice
 import com.example.cfrivals.Models.Submission
 import com.example.cfrivals.Models.SubmissionParty
 import com.example.cfrivals.Models.User
@@ -123,7 +122,10 @@ class BattleLogSessionTest {
         val demo = other.copy(demo = true)
         session.load(demo)
         val sample = state
-        assertEquals(PracticeState(demo, BattlePhase.READY, SoloPractice.sample()), sample)
+        assertEquals(demo, sample.profile)
+        assertEquals(BattlePhase.READY, sample.phase)
+        assertTrue(sample.uncertain)
+        assertEquals(listOf(706, 4, 617), sample.problems!!.map { it.contestId })
         delayed.complete(listOf(a))
         assertSame(sample, state)
         session.load(PracticeProfile())

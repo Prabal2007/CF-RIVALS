@@ -423,18 +423,52 @@ class WeeklyProgressSessionTest {
             rounds, monday).isUncertain(monday - 10 * week))
     }
 
-    @Test fun offlineComparisonRequiresNoRequestsAndDeduplicatesTheRepeatedWatermelonSolve() {
+    @Test fun offlineComparisonCountsTheFirstWatermelonSolveOnce() {
         val demo = PracticeProfile(demo = true)
         session.load(demo)
         session.compare(demo, true)
         val rival = state.comparison.weekly!!
         assertEquals(2, state.snapshot!!.weekly.weeks.getValue(monday - week).size)
-        assertEquals(listOf(800, 1200, 1700), rival.weeks.getValue(monday - week).map { it.rating })
-        assertNull(rival.weeks[monday])
+        assertEquals(listOf(706), rival.weeks.getValue(monday - week).map { it.contestId })
+        val round = state.comparison.review!!.rounds.single()
+        assertEquals(2, round.problems.single { it.problem.index == "A" }.events.count { it.verdict == "OK" })
+        val watermelon = rival.weeks.filterValues { rows -> rows.any { it.contestId == 4 && it.index == "A" } }
+        assertEquals(setOf(monday - 2 * week), watermelon.keys)
+        assertEquals(1, watermelon.values.single().count { it.contestId == 4 && it.index == "A" })
         assertTrue(state.snapshot!!.topics.attempts.isNotEmpty())
         assertTrue(state.comparison.topics!!.attempts.isNotEmpty())
         assertTrue(reads.isEmpty())
         assertEquals(0, catalogs)
+    }
+
+    @Test fun demoWeeksMatchFirstAcceptancesAcrossUtcBoundaries() {
+        val profile = PracticeProfile(demo = true)
+        for (day in 0..6) for (second in listOf(0L, WeeklyProgress.DAY - 1)) {
+            now = monday + day * WeeklyProgress.DAY + second
+            session.load(profile, refresh = true)
+            val snapshot = requireNotNull(state.snapshot)
+            val chart = snapshot.weekly
+            fun keys(weeksAgo: Int) = chart.weeks[monday - weeksAgo * week].orEmpty()
+                .map { it.contestId to it.index }
+            assertEquals(listOf(230 to "B"), keys(0))
+            assertEquals(listOf(4 to "D", 50 to "A"), keys(1))
+            assertNull(chart.weeks.getValue(monday - week).last().rating)
+            assertEquals(listOf(4 to "A", 158 to "B", 4 to "B", 279 to "B"), keys(2))
+            assertTrue(keys(3).isEmpty())
+            assertTrue(chart.isUncertain(monday - 3 * week))
+            assertTrue(keys(4).isEmpty())
+            assertFalse(chart.isUncertain(monday - 4 * week))
+            val solves = chart.weeks.values.flatten()
+            for (task in snapshot.review.rounds.flatMap { it.problems }) {
+                val accepted = task.firstInRound ?: task.firstAfter
+                if (accepted == null) assertFalse(task.problem in solves)
+                else {
+                    val start = WeeklyProgress.monday(accepted.creationTimeSeconds)
+                    assertTrue(task.problem in chart.weeks.getValue(start))
+                    assertEquals(1, solves.count { it == task.problem })
+                }
+            }
+        }
     }
 
     @Test fun sharedDemoStandingsNeverTurnTheRivalsSolveIntoAnOwnerRetryResult() {

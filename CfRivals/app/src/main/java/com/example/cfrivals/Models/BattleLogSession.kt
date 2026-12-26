@@ -59,7 +59,8 @@ internal class BattleLogSession(
         request = null
         version = stamp
         if (profile.demo) {
-            state = PracticeState(profile, BattlePhase.READY, SoloPractice.sample())
+            val sample = DemoPractice(clock() / 1000).solo
+            state = PracticeState(profile, BattlePhase.READY, sample.problems, uncertain = sample.uncertain)
             return
         }
         if (!profile.isReady) {

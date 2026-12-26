@@ -42,6 +42,7 @@ class BattleLogFragment : Fragment() {
             return
         }
         if (!profile.isPair) binding.lblCatchUp.setText(R.string.unfinished_title)
+        if (profile.demo) binding.battleUncertain.setText(R.string.sample_unconfirmed)
         binding.pairScope.isVisible = profile.isPair
         binding.txtBattleSubtitle.text = when {
             profile.demo -> getString(R.string.sample_subtitle)
