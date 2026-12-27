@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
@@ -25,6 +26,7 @@ import com.example.cfrivals.Models.SESSION_VERSION
 import com.example.cfrivals.Models.User
 import java.net.UnknownHostException
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -114,6 +116,37 @@ class HomeRecoveryTest {
             assertFalse(status.contains("private-service-detail"))
             assertEquals(owner, activity.findViewById<TextView>(R.id.txtUserHandle).text.toString())
             assertEquals(rival, activity.findViewById<TextView>(R.id.txtRivalHandle).text.toString())
+        }
+    }
+
+    @Test fun longHandlesStayReadable() {
+        val rated = result.copy(me = result.me.copy(rating = 1300), rival = result.rival.copy(rating = 1200))
+        withHome(load = { rated }) { screen ->
+            screen.await("comparison") { it.findViewById<View>(R.id.statsCard).isShown }
+            onView(withId(R.id.txtUserHandle)).check(matches(isCompletelyDisplayed()))
+            onView(withId(R.id.txtRivalHandle)).check(matches(isCompletelyDisplayed()))
+            screen.onActivity { activity ->
+                val density = activity.resources.displayMetrics.density
+                val padding = (4 * density).roundToInt()
+                fun checkHandle(id: Int, role: Int, handle: String) {
+                    val view = activity.findViewById<TextView>(id)
+                    assertEquals(padding, view.paddingStart)
+                    assertEquals(padding, view.paddingEnd)
+                    assertEquals(handle, view.text.toString())
+                    val label = activity.getString(R.string.home_handle, activity.getString(role), handle)
+                    assertEquals(label, view.contentDescription.toString())
+                    val layout = requireNotNull(view.layout)
+                    assertEquals(handle.length, layout.getLineEnd(layout.lineCount - 1))
+                    assertTrue((0 until layout.lineCount).all { layout.getEllipsisCount(it) == 0 })
+                    assertTrue(layout.height <= view.height - view.paddingTop - view.paddingBottom)
+                }
+                checkHandle(R.id.txtUserHandle, R.string.home_you, owner)
+                checkHandle(R.id.txtRivalHandle, R.string.home_rival, rival)
+                val divider = activity.findViewById<View>(R.id.ratingDivider)
+                val margins = divider.layoutParams as ViewGroup.MarginLayoutParams
+                assertEquals((14 * density).roundToInt(), margins.topMargin)
+                assertEquals(margins.topMargin, margins.bottomMargin)
+            }
         }
     }
 

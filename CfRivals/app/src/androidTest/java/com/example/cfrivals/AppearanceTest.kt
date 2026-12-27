@@ -2,7 +2,9 @@ package com.example.cfrivals
 
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.util.TypedValue
 import androidx.appcompat.R as AppCompatR
 import androidx.appcompat.app.AppCompatDelegate
@@ -77,6 +79,17 @@ class AppearanceTest {
             }
             val card = color(R.attr.app_card)
             val background = color(R.attr.app_background)
+            val light = expected == Configuration.UI_MODE_NIGHT_NO
+            assertEquals(background, color(android.R.attr.statusBarColor))
+            assertEquals(light, color(android.R.attr.windowLightStatusBar) != 0)
+            val darkIcons = Build.VERSION.SDK_INT >= 27 && light
+            if (Build.VERSION.SDK_INT >= 27) {
+                assertEquals(light, color(android.R.attr.windowLightNavigationBar) != 0)
+            }
+            val bar = color(android.R.attr.navigationBarColor)
+            assertEquals(if (darkIcons) background else activity.getColor(R.color.background_dark), bar)
+            contrast("System navigation icons", if (darkIcons) Color.BLACK else Color.WHITE, bar, 3.0)
+
             val outline = requireNotNull(AppCompatResources.getColorStateList(activity, R.color.handle_outline))
             contrast("Handle outline", outline.defaultColor, card, 3.0)
             val focused = intArrayOf(android.R.attr.state_enabled, android.R.attr.state_focused)

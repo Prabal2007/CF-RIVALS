@@ -171,7 +171,7 @@
                     <TextView android:id="@+id/txtRivalRating" style="@style/HomeCell" android:textColor="@color/rival_red" />
                 </LinearLayout>
                 <TextView android:id="@+id/txtRatingGap" style="@style/HomeCaption" />
-                <View style="@style/HomeDivider" />
+                <View android:id="@+id/ratingDivider" style="@style/HomeDivider" />
 
                 <TextView
                     android:id="@+id/pairScope"

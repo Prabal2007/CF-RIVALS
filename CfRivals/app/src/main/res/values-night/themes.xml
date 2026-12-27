@@ -31,10 +31,7 @@
         <item name="android:statusBarColor">@color/background_dark</item>
         <item name="android:navigationBarColor">@color/background_dark</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
 
     </style>
-
-    <style name="Theme.CfRivals" parent="Base.Theme.CfRivals" />
 
 </resources>
