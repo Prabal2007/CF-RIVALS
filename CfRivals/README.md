@@ -19,6 +19,7 @@
 </p>
 
 <p align="center">
+  <a href="../docs/android-pilot.md">Android pilot</a> •
   <a href="#-the-idea">Idea</a> •
   <a href="#-features">Features</a> •
   <a href="#-how-the-battle-works">Battle</a> •
@@ -384,13 +385,9 @@ The test suite covers:
 - ✅ Empty submission lists
 - ✅ Edge cases
 
-### Run Tests
+### Build and test the Android app
 
-    ./gradlew test
-
-### Build Debug APK
-
-    ./gradlew assembleDebug
+Run the [Gradle wrapper commands](../docs/android-pilot.md#build-from-a-clean-checkout) from `CfRivals/`. Use a disposable Android device for instrumentation tests because they change local preferences.
 
 ### Check for Whitespace Errors
 
@@ -461,33 +458,11 @@ The application also uses lifecycle-aware handling for asynchronous work to redu
 
 ---
 
-## 🚀 Getting Started
+## Android pilot
 
-### Requirements
+Open **CF-RIVALS/CfRivals** in Android Studio. This is the folder containing `settings.gradle.kts`. Choose **Try offline demo** or start with a single public Codeforces handle. A rival is optional.
 
-- Android Studio
-- Android SDK
-- JDK compatible with the project's Gradle/Android configuration
-- Internet connection for Codeforces API requests
-
-### Clone the Repository
-
-    git clone https://github.com/Prabal2007/CF-RIVALS.git
-
-### Open the Project
-
-Open the cloned project in Android Studio and allow Gradle synchronization to complete.
-
-### Configure Codeforces Handles
-
-1. Launch the application.
-2. Open **Settings**.
-3. Enter your Codeforces handle.
-4. Enter your rival's Codeforces handle.
-5. Save the handles.
-6. Open **Home**.
-7. View the comparison.
-8. Open **Battle Log** to find problems to catch up on.
+The [pilot guide](../docs/android-pilot.md) covers building, checking the APK, keeping saved problems during an upgrade and reporting a problem privately.
 
 ---
 
@@ -573,7 +548,7 @@ The GitHub Release and APK will be attached after the final release commit and t
 - The session cache does not survive application-process recreation.
 - Advanced authentication is not included in v1.0.
 - Cloud synchronization is not included in v1.0.
-- Persistent offline Codeforces data is not yet available.
+- Solo practice can reopen its last saved list offline. Refresh when connected to check for new results.
 
 ---
 

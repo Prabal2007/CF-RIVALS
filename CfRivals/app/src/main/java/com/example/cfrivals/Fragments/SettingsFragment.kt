@@ -21,6 +21,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withResumed
 import com.example.cfrivals.Api.RetrofitClient
 import com.example.cfrivals.Appearance
+import com.example.cfrivals.BuildConfig
 import com.example.cfrivals.MainActivity
 import com.example.cfrivals.Models.EndState
 import com.example.cfrivals.Models.PracticeProfile
@@ -54,6 +55,11 @@ class SettingsFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val binding = requireNotNull(_binding)
+        if (BuildConfig.DEBUG) {
+            binding.pilotBuild.text = getString(R.string.pilot_build, BuildConfig.VERSION_NAME)
+            binding.pilotBuild.isVisible = true
+            binding.pilotFeedback.isVisible = true
+        }
         binding.themeOptions.check(Appearance.current(requireContext()).buttonId)
         for (choice in Appearance.entries) {
             binding.themeOptions.findViewById<RadioButton>(choice.buttonId).setOnClickListener {

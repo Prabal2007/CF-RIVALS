@@ -1,5 +1,7 @@
 <resources>
     <string name="app_name">Cf Rivals</string>
+    <string name="pilot_build">Pilot build %1$s</string>
+    <string name="pilot_feedback">To report a problem, privately share this build number and the steps with your pilot organizer. Leave out handles and personal details.</string>
     <string name="practice_profile">Practice profile</string>
     <string name="codeforces_handles">Codeforces handles</string>
     <string name="profile_instructions">Practise solo with your public handle or add a rival to compare solves.</string>

@@ -257,6 +257,21 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
+        <TextView
+            android:id="@+id/pilotBuild"
+            style="@style/ReviewTitle"
+            android:layout_marginTop="20dp"
+            android:gravity="center_vertical"
+            android:minHeight="48dp"
+            android:textIsSelectable="true"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/pilotFeedback"
+            style="@style/ReviewText"
+            android:text="@string/pilot_feedback"
+            android:visibility="gone" />
+
     </LinearLayout>
 
 </ScrollView>

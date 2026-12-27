@@ -21,10 +21,18 @@ android {
     }
 
     buildFeatures {
+        buildConfig = true
         viewBinding = true
     }
 
     buildTypes {
+        debug {
+            val tree = providers.gradleProperty("pilotTree").orNull
+            require(tree == null || tree.matches(Regex("[0-9a-f]{12}"))) {
+                "Use the first 12 lowercase hex digits of the CfRivals Git tree for pilotTree."
+            }
+            versionNameSuffix = "-pilot.${tree ?: "local"}"
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
@@ -36,6 +44,12 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("debug")) { variant ->
+        variant.outputs.forEach { it.versionCode.set(2) }
     }
 }
 
