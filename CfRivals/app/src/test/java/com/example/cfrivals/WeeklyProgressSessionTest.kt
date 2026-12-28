@@ -24,11 +24,12 @@ class WeeklyProgressSessionTest {
     private var state = ProgressLoad()
     private var now = monday
     private var catalogs = 0
+    private var catalogRows = rounds
     private var respond: suspend (String) -> List<Submission> = { listOf(ac(it, monday)) }
     private val session = WeeklyProgressSession(
         scope = scope,
         history = { reads.add(it); respond(it) },
-        catalog = { catalogs++; rounds },
+        catalog = { catalogs++; catalogRows },
         onOwner = { profile, _ -> reconciled.add(profile.handle) },
         onState = { state = it },
         clock = { now },
@@ -325,6 +326,73 @@ class WeeklyProgressSessionTest {
         assertEquals(listOf("Ada", "Lin"), reads)
         assertEquals(1, catalogs)
         assertEquals(listOf("Ada"), reconciled)
+    }
+
+    @Test fun emptyCatalogOffersRetryInsteadOfAnEmptyWeek() {
+        catalogRows = emptyList()
+        session.load(pair)
+        assertTrue(state.failed)
+        assertNull(state.snapshot)
+        assertTrue(reconciled.isEmpty())
+
+        catalogRows = rounds
+        session.load(pair, refresh = true)
+        assertFalse(state.failed)
+        assertEquals(1, state.snapshot!!.weekly.weeks.getValue(monday).size)
+        assertEquals(listOf("Ada"), reconciled)
+    }
+
+    @Test fun badCatalogKeepsBothChartsAndSkipsRetryUpdates() {
+        val attempt = official("Ada", start + 100, "C").copy(verdict = "WRONG_ANSWER")
+        val original = listOf(official("Ada", start + 50, "A"), attempt)
+        respond = { if (it == "Ada") original else listOf(ac(it, monday)) }
+        session.load(pair)
+        session.compare(pair, true)
+        val previous = state
+        val finished = rounds.first()
+        val live = finished.copy(phase = "CODING")
+        now += 60
+        respond = { if (it == "Ada") original + ac(it, now, "C") else listOf(ac(it, monday)) }
+        for (invalid in listOf(emptyList(), listOf(live, finished), listOf(finished, live))) {
+            catalogRows = invalid
+            session.load(pair, refresh = true)
+            assertTrue(state.failed)
+            assertSame(previous.snapshot, state.snapshot)
+            assertSame(previous.comparison.weekly, state.comparison.weekly)
+            assertEquals(listOf("Ada"), reconciled)
+        }
+        assertEquals(1, reads.count { it == "Lin" })
+
+        catalogRows = listOf(finished, finished)
+        session.load(pair, refresh = true)
+        assertFalse(state.failed)
+        val updated = requireNotNull(state.snapshot)
+        assertEquals(now, updated.checkedAt)
+        assertEquals(listOf(attempt.problem), updated.weekly.weeks.getValue(monday))
+        val task = updated.review.rounds.single().problems.single { it.problem == attempt.problem }
+        assertEquals(ReviewOutcome.LATER, task.outcome)
+        assertEquals(listOf("Ada", "Ada"), reconciled)
+    }
+
+    @Test fun emptyOwnerCanRetryTheRivalsCatalog() {
+        respond = { if (it == "Ada") emptyList() else listOf(ac(it, monday)) }
+        catalogRows = emptyList()
+        session.load(pair)
+        val owner = requireNotNull(state.snapshot)
+        assertFalse(state.failed)
+        assertTrue(owner.weekly.weeks.isEmpty())
+        assertTrue(owner.levels.incomplete)
+        catalogRows = rounds + rounds.first().copy(phase = "CODING")
+        session.compare(pair, true)
+        assertTrue(state.comparison.failed)
+        assertNull(state.comparison.weekly)
+
+        catalogRows = rounds
+        session.compare(pair, true, refresh = true)
+        assertFalse(state.comparison.failed)
+        assertEquals(1, state.comparison.weekly!!.weeks.getValue(monday).size)
+        assertSame(owner, state.snapshot)
+        assertTrue(reconciled.isEmpty())
     }
 
     @Test fun failedOwnerKeepsThePairAndFailedRivalCannotMixOldCountsWithNewOwner() {

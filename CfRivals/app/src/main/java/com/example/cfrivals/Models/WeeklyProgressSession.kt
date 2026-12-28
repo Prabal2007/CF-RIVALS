@@ -77,7 +77,7 @@ internal class WeeklyProgressSession(
                 // Empty histories can still use a verified challenge. A missing catalog in
                 // that case should not hide the student's known empty graph.
                 val rounds = try {
-                    catalog()
+                    readCatalog()
                 } catch (cancel: CancellationException) {
                     throw cancel
                 } catch (error: Exception) {
@@ -109,6 +109,15 @@ internal class WeeklyProgressSession(
                     loading = false, failed = prior.enabled && prior.weekly == null
                 ))
             }
+        }
+    }
+
+    private suspend fun readCatalog(): List<Contest> {
+        val rounds = catalog()
+        check(rounds.isNotEmpty())
+        // Conflicting rows must not let response order decide whether a retry is solved.
+        return withContext(worker) {
+            rounds.roundsById().values.map { checkNotNull(it) }
         }
     }
 
@@ -166,7 +175,7 @@ internal class WeeklyProgressSession(
                 val submissions = history(handle)
                 ensureActive()
                 // An empty owner's optional catalog lookup might have failed.
-                val rounds = contests ?: if (submissions.isEmpty()) emptyList() else catalog()
+                val rounds = contests ?: if (submissions.isEmpty()) emptyList() else readCatalog()
                 val comparison = withContext(worker) {
                     ComparisonLoad(
                         enabled = true,
