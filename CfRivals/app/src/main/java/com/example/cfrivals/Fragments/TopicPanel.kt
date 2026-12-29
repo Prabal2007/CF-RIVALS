@@ -225,7 +225,7 @@ internal class TopicPanel(
         card.topicOpenProblem.contentDescription = text(
             R.string.saved_topic_link, card.problemTitle.text, card.score.text, card.whenPlayed.text
         )
-        card.topicOpenProblem.setOnClickListener { context.openCodeforcesProblem(problem.contestId, problem.index) }
+        card.topicOpenProblem.setOnClickListener { it.openCodeforcesProblem(problem.contestId, problem.index) }
         b.topicItems.addView(card.root)
         val evidence = state.snapshot?.practice
         val eligible = writable && item.firstSolve == null && item.outcome != TopicOutcome.UNKNOWN &&

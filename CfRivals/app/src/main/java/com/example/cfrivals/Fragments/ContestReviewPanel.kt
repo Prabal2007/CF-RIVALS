@@ -248,7 +248,7 @@ internal class ContestReviewPanel(
                 if (task.outcome == ReviewOutcome.OPEN) R.string.review_retry_task else R.string.review_open_task
             )
             item.openProblem.contentDescription = context.getString(R.string.review_action_label, item.openProblem.text, title)
-            item.openProblem.setOnClickListener { context.openCodeforcesProblem(round.id, problem.index) }
+            item.openProblem.setOnClickListener { it.openCodeforcesProblem(round.id, problem.index) }
             val key = round.id to problem.index
             if (!viewingRival && (task.outcome == ReviewOutcome.OPEN || key in savedKeys)) {
                 item.saveRetry.isVisible = true

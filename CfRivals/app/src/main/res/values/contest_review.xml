@@ -52,7 +52,11 @@
     <string name="review_open_task">Open problem</string>
     <string name="review_retry_task">Retry problem</string>
     <string name="review_action_label">%1$s, %2$s</string>
-    <string name="review_no_browser">No browser is available to open Codeforces.</string>
+    <string name="problem_link_unavailable">Can’t open browser</string>
+    <string name="problem_link_copy">Copy link</string>
+    <string name="problem_link_close">Close</string>
+    <string name="problem_link_copied">Link copied</string>
+    <string name="problem_link_copy_failed">Couldn’t copy. Select the link to copy it manually.</string>
     <string name="review_failed">Could not verify contest results. Please retry.</string>
     <string name="review_stale">Refresh failed. Showing the previous review.</string>
     <string name="review_refresh">Refresh results</string>

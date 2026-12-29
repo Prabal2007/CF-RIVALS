@@ -27,7 +27,7 @@ class ProblemAdapter(private val prblms: List<Problem>, private val showId: Bool
             val identity = context.getString(R.string.weekly_problem_id, prblm.contestId, prblm.index, rating)
             holder.binding.txtPrblmRating.text = if (showId) identity else rating
             holder.itemView.contentDescription = context.getString(R.string.weekly_open_problem, identity, prblm.name)
-            holder.itemView.setOnClickListener { context.openCodeforcesProblem(prblm.contestId, prblm.index) }
+            holder.itemView.setOnClickListener { it.openCodeforcesProblem(prblm.contestId, prblm.index) }
         }
 
     override fun getItemCount() = prblms.size

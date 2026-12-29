@@ -1,9 +1,5 @@
 package com.example.cfrivals.Fragments
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.widget.Toast
@@ -25,15 +21,6 @@ import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.text.DateFormat
 import java.util.Date
-
-internal fun Context.openCodeforcesProblem(contestId: Int, index: String) {
-    val uri = Uri.parse("https://codeforces.com/contest/$contestId/problem").buildUpon().appendPath(index).build()
-    try {
-        startActivity(Intent(Intent.ACTION_VIEW, uri))
-    } catch (_: ActivityNotFoundException) {
-        Toast.makeText(this, R.string.review_no_browser, Toast.LENGTH_SHORT).show()
-    }
-}
 
 internal class SavedRetriesPanel(
     private val binding: SavedRetriesBinding,
@@ -258,7 +245,7 @@ internal class SavedRetriesPanel(
         for (button in listOf(row.openSaved, row.removeSaved)) {
             button.contentDescription = context.getString(R.string.review_action_label, button.text, title)
         }
-        row.openSaved.setOnClickListener { context.openCodeforcesProblem(saved.contestId, saved.index) }
+        row.openSaved.setOnClickListener { it.openCodeforcesProblem(saved.contestId, saved.index) }
         row.removeSaved.setOnClickListener {
             dialog = MaterialAlertDialogBuilder(context)
                 .setTitle(R.string.saved_remove_title)

@@ -267,7 +267,7 @@ internal class LevelPanel(
         card.problemTitle.text = text(R.string.topic_label, id, problem.name)
         card.whenPlayed.text = body
         card.topicOpenProblem.contentDescription = text(R.string.saved_topic_link, card.problemTitle.text, label, body)
-        card.topicOpenProblem.setOnClickListener { context.openCodeforcesProblem(problem.contestId, problem.index) }
+        card.topicOpenProblem.setOnClickListener { it.openCodeforcesProblem(problem.contestId, problem.index) }
         b.levelItems.addView(card.root)
         var inQueue = (problem.contestId to problem.index) in keys
         if (!inQueue && !writable) return
